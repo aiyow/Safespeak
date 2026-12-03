@@ -12,7 +12,7 @@ export function AuthProvider({ children }) {
       if (!controller.signal.aborted) setSession({ status: 'ready', user })
     }).catch(error => {
       if (!controller.signal.aborted) {
-        setSession({ status: error.status === 401 ? 'ready' : 'error', user: null })
+        setSession({ status: error.status === 401 ? 'ready' : 'error', user: null, error: error.message })
       }
     })
     return () => controller.abort()

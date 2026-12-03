@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AccountGate } from './app/AccountGate.jsx'
+import { AuthLayout } from './components/AuthLayout.jsx'
 import { paths, roles } from './constants/routes.js'
 import { AuthProvider } from './context/AuthProvider.jsx'
 import { NotificationProvider } from './context/NotificationProvider.jsx'
@@ -14,8 +15,10 @@ export default function App() {
         <NotificationProvider>
         <Routes>
           <Route element={<AccountGate />}>
-            <Route path={paths.login} element={<LoginPage />} />
-            <Route path={paths.register} element={<RegisterPage />} />
+            <Route element={<AuthLayout />}>
+              <Route path={paths.login} element={<LoginPage />} />
+              <Route path={paths.register} element={<RegisterPage />} />
+            </Route>
           </Route>
           <Route element={<AccountGate requiredRole="student" />}>
             <Route path={roles.student.path} element={<StudentDashboard />} />

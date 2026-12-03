@@ -1,33 +1,51 @@
-import { LogIn, UserPlus } from 'lucide-react'
-import { NavLink } from 'react-router-dom'
+import { MessageCircle, MessageCircleCheck } from 'lucide-react'
+import { NavLink, Outlet, useMatch } from 'react-router-dom'
 import { paths } from '../constants/routes.js'
 import { Brand } from './Brand.jsx'
 
-export function AuthLayout({ title, description, children }) {
+const tabClass = 'relative inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-md px-3 text-sm font-medium text-muted hover:text-ink aria-[current=page]:text-brand-hover'
+
+export function AuthLayout() {
+  const isRegistration = Boolean(useMatch(paths.register))
+
   return (
-    <div className="flex min-h-svh flex-col bg-[radial-gradient(ellipse_at_50%_0%,#f2dfe1,transparent_68%)] bg-[#f8f5f4] text-[#2d2024]">
-      <header className="border-b-[3px] border-[#c95c70] bg-[linear-gradient(108deg,#3b141d,#21161a)] text-[#fff7f6]">
-        <div className="mx-auto flex min-h-[82px] max-w-[1160px] items-center justify-between gap-4 px-[clamp(20px,4vw,48px)] py-3.5 max-[480px]:flex-wrap max-[480px]:gap-3">
+    <main className="auth-stage isolate min-h-svh px-4 min-[480px]:px-8" data-registration={isRegistration}>
+      <div className="auth-backdrop pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true" />
+      <div className="auth-card motion-auth relative mx-auto grid w-full max-w-[38rem] overflow-hidden rounded-2xl border border-white/80 bg-surface shadow-[0_18px_56px_-18px_#2533533d,0_0_0_1px_#26355214] min-[900px]:max-w-[1120px] min-[900px]:grid-cols-[minmax(300px,0.84fr)_minmax(0,1.16fr)]">
+        <header className="relative isolate flex flex-col overflow-hidden bg-sidebar p-5 text-white min-[480px]:px-8 min-[900px]:p-10 min-[1100px]:p-12">
           <Brand inverted />
-          <nav className="flex flex-wrap gap-2 max-[480px]:w-full [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:justify-center [&_a]:gap-2 [&_a]:rounded-lg [&_a]:border [&_a]:border-[#fbd9de40] [&_a]:px-[13px] [&_a]:py-2 [&_a]:text-[.88rem] [&_a]:font-[650] [&_a]:text-[#fff1f2] [&_a]:no-underline [&_a:hover]:bg-[#ffffff18] [&_a[aria-current=page]]:border-[#f3c8d0] [&_a[aria-current=page]]:bg-[#fae7ea] [&_a[aria-current=page]]:text-[#651a2c] [&_a:focus-visible]:outline-[#ffb8c5] max-[480px]:[&_a]:flex-1" aria-label="Account access">
-            <NavLink to={paths.login}>
-              <LogIn size={17} aria-hidden="true" />
-              Sign in
-            </NavLink>
-            <NavLink to={paths.register}>
-              <UserPlus size={17} aria-hidden="true" />
-              Register
-            </NavLink>
+          <div className="motion-auth-copy relative z-10 mt-[clamp(1.5rem,6svh,4rem)] hidden max-w-[19rem] min-[900px]:block">
+            <span className="mb-5 block h-1 w-9 rounded-full bg-brand" aria-hidden="true" />
+            <p className="text-[clamp(2.4rem,3.8vw,3.8rem)] leading-[1.04] font-semibold tracking-[-0.05em]">CCS concern portal</p>
+            <p className="mt-5 max-w-[16rem] text-sm leading-6 text-sidebar-muted">Submit concerns, follow updates, and coordinate responses in one place.</p>
+          </div>
+          <div className="identity-grid pointer-events-none absolute inset-x-0 bottom-0 hidden h-1/2 min-[900px]:block" aria-hidden="true" />
+          <div className="auth-illustration motion-auth-art pointer-events-none absolute right-9 bottom-[clamp(1rem,4svh,2.5rem)] hidden h-36 w-48 min-[900px]:block" aria-hidden="true">
+            <MessageCircle className="absolute top-6 left-0 size-[110px] -scale-x-100 text-brand-light/35" strokeWidth={0.8} />
+            <MessageCircleCheck className="absolute top-0 right-0 size-[126px] fill-sidebar text-sidebar-muted/70" strokeWidth={0.9} />
+          </div>
+        </header>
+
+        <section className="auth-pane min-h-0 min-w-0" aria-labelledby="auth-title">
+          <nav aria-label="Account access" className="auth-switcher relative mx-auto mt-6 mb-5 grid w-56 max-w-[calc(100%-2rem)] grid-cols-2 gap-1 rounded-xl border border-line bg-subtle p-1 min-[900px]:mt-9 min-[900px]:mb-7">
+            <NavLink className={tabClass} to={paths.login}>Sign in</NavLink>
+            <NavLink className={tabClass} to={paths.register}>Register</NavLink>
           </nav>
-        </div>
-      </header>
-      <main className="grid flex-1 place-items-center px-4 py-[clamp(24px,5vw,64px)]">
-        <section className="w-full max-w-[510px] rounded-[15px] border border-t-4 border-[#e4d6d8] border-t-[#831f37] bg-[#fffdfc] p-[clamp(20px,5vw,39px)] shadow-[0_18px_50px_#3b141d15,0_3px_8px_#3b141d08] [&_h1]:mb-6 [&_h1]:font-[Baskervville,Georgia,serif] [&_h1]:text-[clamp(2.15rem,6vw,3.1rem)] [&_h1]:leading-[1.04] [&_h1]:font-normal [&_h1]:tracking-[-.045em] [&_h1]:text-[#342126] [&_:focus-visible]:outline-[#831f37]" aria-labelledby="auth-title">
-          <h1 id="auth-title">{title}</h1>
-          {description && <p className="text-[#66535a] -mt-[11px] mb-[23px] border-b border-[#efdee0] pb-[18px] leading-normal">{description}</p>}
-          {children}
+          <div key={isRegistration ? paths.register : paths.login} className="auth-form-scroll min-h-0 px-5 pt-1 pb-7 min-[480px]:px-8 min-[900px]:px-12 min-[900px]:pb-10">
+            <Outlet />
+          </div>
         </section>
-      </main>
+      </div>
+    </main>
+  )
+}
+
+export function AuthPageContent({ title, description, registration = false, children }) {
+  return (
+    <div className={`motion-auth-content mx-auto w-full ${registration ? 'max-w-[31rem]' : 'max-w-[23rem]'}`}>
+      <h1 id="auth-title" className="text-center text-3xl leading-tight font-semibold tracking-[-0.04em] min-[900px]:text-4xl">{title}</h1>
+      {description && <p className="mt-2 text-center text-sm leading-6 text-muted">{description}</p>}
+      <div className="mt-6">{children}</div>
     </div>
   )
 }

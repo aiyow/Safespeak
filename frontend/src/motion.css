@@ -1,0 +1,223 @@
+:root {
+  --motion-control: 240ms;
+  --motion-panel: 380ms;
+  --motion-page: 520ms;
+  --motion-stagger: 50ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes settle-in {
+  from {
+    opacity: var(--motion-start-opacity, 0.65);
+    translate: 0 var(--motion-distance, 8px);
+    scale: var(--motion-start-scale, 1);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes spin-loader {
+  to { rotate: 1turn; }
+}
+
+.motion-loader {
+  display: inline-block;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  flex-shrink: 0;
+  border: 2px solid var(--color-line);
+  border-block-start-color: var(--color-brand);
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, input, textarea, select, summary, a) {
+    transition:
+      background-color var(--motion-control) ease,
+      border-color var(--motion-control) ease,
+      color var(--motion-control) ease,
+      box-shadow var(--motion-control) ease,
+      scale var(--motion-control) var(--motion-ease);
+  }
+
+  :where(button:not(:disabled)):active {
+    scale: 0.98;
+  }
+
+  .motion-nav svg,
+  .motion-chevron,
+  .motion-shortcut {
+    transition:
+      translate var(--motion-control) var(--motion-ease),
+      rotate var(--motion-panel) var(--motion-ease),
+      border-color var(--motion-control) ease,
+      background-color var(--motion-control) ease,
+      color var(--motion-control) ease;
+  }
+
+  .motion-nav[aria-current="page"] svg {
+    translate: 2px 0;
+  }
+
+  nav.motion-stagger {
+    --motion-distance: 3px;
+  }
+
+  .workspace-main > :is(header, div, dl, section):not([hidden]),
+  .motion-stagger > * {
+    animation: settle-in var(--motion-page) var(--motion-ease) backwards;
+  }
+
+  .workspace-main > dl.motion-stagger {
+    animation: none;
+  }
+
+  .motion-stagger > :nth-child(2) {
+    animation-delay: var(--motion-stagger);
+  }
+
+  .motion-stagger > :nth-child(3) {
+    animation-delay: calc(2 * var(--motion-stagger));
+  }
+
+  .motion-stagger > :nth-child(n+4) {
+    animation-delay: calc(3 * var(--motion-stagger));
+  }
+
+  .motion-auth {
+    animation: fade-in 360ms ease-out backwards;
+  }
+
+  .motion-auth-content {
+    animation: fade-in 300ms ease-out backwards;
+  }
+
+  .auth-switcher::before {
+    transition: translate 360ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .auth-backdrop::before,
+  .auth-backdrop::after {
+    transition: translate 900ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .motion-auth-copy,
+  .motion-auth-art {
+    animation: settle-in 680ms var(--motion-ease) 90ms backwards;
+  }
+
+  .motion-auth-art {
+    --motion-start-scale: 0.93;
+    --motion-distance: 12px;
+    transform-origin: bottom right;
+  }
+
+  .motion-dialog[open],
+  .motion-popover,
+  .motion-notice,
+  .workspace-main :where([role="status"]):not(:has(.motion-loader)) {
+    animation: settle-in var(--motion-panel) var(--motion-ease) backwards;
+  }
+
+  .motion-dialog[open] {
+    --motion-start-scale: 0.985;
+  }
+
+  .motion-dialog[open]::backdrop {
+    animation: fade-in var(--motion-panel) ease backwards;
+  }
+
+  .motion-popover {
+    --motion-start-scale: 0.98;
+    --motion-distance: -5px;
+    transform-origin: top right;
+  }
+
+  .motion-badge {
+    --motion-start-scale: 0.85;
+    --motion-distance: 0px;
+    animation: settle-in var(--motion-panel) var(--motion-ease) backwards;
+  }
+
+  .motion-loader {
+    animation: spin-loader 1100ms linear infinite;
+  }
+
+  .filter-bar {
+    --filter-duration: 460ms;
+    --filter-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .motion-filter-panel {
+    transition: grid-template-rows var(--filter-duration) var(--filter-ease);
+  }
+
+  .motion-filter-content {
+    transition:
+      opacity 230ms ease-out,
+      translate var(--filter-duration) var(--filter-ease);
+  }
+
+  .motion-filter-panel[aria-hidden="true"] .motion-filter-content {
+    translate: 0 -6px;
+  }
+
+  .motion-filter-panel[aria-hidden="false"] .motion-filter-content {
+    transition-delay: 70ms, 0ms;
+  }
+
+  .motion-filter-chevron {
+    transition: rotate var(--filter-duration) var(--filter-ease);
+  }
+
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    .motion-disclosure {
+      interpolate-size: allow-keywords;
+    }
+
+    .motion-disclosure::details-content {
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      transition:
+        block-size var(--motion-panel) var(--motion-ease),
+        opacity var(--motion-panel) ease,
+        content-visibility var(--motion-panel) allow-discrete;
+    }
+
+    .motion-disclosure[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
+  }
+
+  @supports not ((interpolate-size: allow-keywords) and selector(details::details-content)) {
+    .motion-disclosure[open] > :not(summary) {
+      animation: fade-in var(--motion-panel) ease backwards;
+    }
+  }
+
+  .motion-table tbody tr:has(:is(button, a)) {
+    transition: background-color var(--motion-control) ease;
+  }
+}
+
+@media (hover: hover) {
+  .motion-table tbody tr:has(:is(button, a)):hover {
+    background-color: var(--color-canvas);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .motion-shortcut:hover {
+      translate: 0 -2px;
+    }
+  }
+}

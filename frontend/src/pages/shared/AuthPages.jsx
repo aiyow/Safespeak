@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Check, Lock } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { AuthLayout } from '../../components/AuthLayout.jsx'
+import { AuthPageContent } from '../../components/AuthLayout.jsx'
 import { PasswordField } from '../../components/PasswordField.jsx'
 import { RegistrationNameFields, StudentRegistrationFields } from '../../components/RegistrationFields.jsx'
+import { Feedback } from '../../components/ModuleUI.jsx'
 import { paths, roles } from '../../constants/routes.js'
 import { useAuth } from '../../context/authContext.js'
 import { useRegistration } from '../../hooks/useRegistration.js'
@@ -11,7 +12,7 @@ import { auth } from '../../services/auth.js'
 
 function EmailField() {
   return (
-    <div className="grid gap-[7px] [&_label]:text-[.88rem] [&_label]:font-[650] [&_input]:min-h-[46px] [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-[9px] [&_input]:border [&_input]:border-[#dfcdd0] [&_input]:bg-[#fffaf9] [&_input]:px-3 [&_input]:py-[9px] [&_input:hover]:border-[#b88c96] [&_input:focus]:border-[#831f37] [&_select]:min-h-[46px] [&_select]:w-full [&_select]:min-w-0 [&_select]:rounded-[9px] [&_select]:border [&_select]:border-[#dfcdd0] [&_select]:bg-[#fffaf9] [&_select]:px-3 [&_select]:py-[9px] [&_select:hover]:border-[#b88c96] [&_select:focus]:border-[#831f37]">
+    <div className="account-field">
       <label htmlFor="email">Email address</label>
       <input id="email" name="email" type="email" autoComplete="email" maxLength={255} required />
     </div>
@@ -20,8 +21,8 @@ function EmailField() {
 
 function SubmitButton({ children, pending }) {
   return (
-    <button className="mt-0.5 inline-flex min-h-[47px] items-center justify-between gap-[9px] rounded-[9px] border border-transparent bg-[#831f37] px-4 py-[9px] font-[650] text-white enabled:hover:bg-[#68152a]" type="submit" disabled={pending}>
-      {children} <ArrowRight size={18} aria-hidden="true" />
+    <button className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white enabled:hover:bg-brand-hover disabled:opacity-60" type="submit" disabled={pending}>
+      {children} <ArrowRight size={17} aria-hidden="true" />
     </button>
   )
 }
@@ -46,15 +47,15 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Welcome back" description="Sign in to your SafeSpeak account.">
-      <form className="grid gap-[19px]" onSubmit={submit}>
-        {location.state?.registered && <p className="m-0 rounded-lg border border-[#eacbd2] bg-[#f8edef] px-[13px] py-[11px] text-[.9rem] leading-normal text-[#831f37]" role="status">Account created. Sign in to continue.</p>}
+    <AuthPageContent title="Sign in" description="Use your SafeSpeak account to access your workspace.">
+      <form className="grid gap-5" onSubmit={submit}>
+        {location.state?.registered && <p className="motion-notice flex gap-2 rounded-lg border border-positive-line bg-positive-soft p-3 text-sm text-positive" role="status"><Check size={18} className="shrink-0" aria-hidden="true" /> Account created. Sign in to continue.</p>}
         <EmailField />
         <PasswordField />
-        {error && <p className="m-0 rounded-lg border border-[#ebc2c2] bg-[#fff1f0] px-[13px] py-[11px] text-[.9rem] leading-normal text-[#872b2b]" role="alert">{error}</p>}
+        <Feedback error={error} />
         <SubmitButton pending={pending}>{pending ? 'Signing in…' : 'Sign in'}</SubmitButton>
       </form>
-    </AuthLayout>
+    </AuthPageContent>
   )
 }
 
@@ -80,35 +81,51 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthLayout title="Create an account" description={allowedRoles.length ? 'Use fictional details for local testing.' : undefined}>
-      {loading && <p role="status">Checking registration availability…</p>}
-      {availabilityError && <p className="m-0 rounded-lg border border-[#ebc2c2] bg-[#fff1f0] px-[13px] py-[11px] text-[.9rem] leading-normal text-[#872b2b]" role="alert">{availabilityError}</p>}
-      {!loading && !availabilityError && !allowedRoles.length && <p className="m-0 rounded-lg border border-[#dfcdd0] bg-[#f4f7f8] px-[13px] py-[11px] text-[.9rem] leading-normal">Registration is closed.</p>}
+    <AuthPageContent registration title="Create an account" description={allowedRoles.length ? 'Use fictional details for local testing.' : undefined}>
+      {loading && <p className="flex items-center gap-2 rounded-lg border border-line bg-canvas p-4 text-sm text-muted" role="status"><span className="motion-loader" aria-hidden="true"/>Checking registration availability…</p>}
+      <Feedback error={availabilityError} />
+      {!loading && !availabilityError && !allowedRoles.length && (
+        <div className="flex items-start gap-3 rounded-lg border border-line bg-canvas p-4">
+          <Lock size={18} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
+          <div>
+            <p className="text-sm font-semibold">Registration is closed.</p>
+            <p className="mt-1 text-sm leading-6 text-muted">If you already have a SafeSpeak account, choose Sign in.</p>
+          </div>
+        </div>
+      )}
       {allowedRoles.length > 0 && (
-        <form className="grid gap-[19px]" onSubmit={submit}>
-          <fieldset className="m-0 min-w-0 border-0 p-0 [&_legend]:mb-2 [&_legend]:p-0 [&_legend]:text-[.88rem] [&_legend]:font-[650]">
-            <legend>Account role</legend>
-            <div className="grid grid-cols-3 gap-2">
+        <form className="grid gap-5" onSubmit={submit}>
+          <fieldset className="min-w-0">
+            <legend className="mb-2.5 text-sm font-semibold">Account role</legend>
+            <div className="grid gap-2 min-[480px]:grid-cols-3">
               {allowedRoles.map(allowedRole => {
                 const { icon: Icon, label } = roles[allowedRole]
                 return (
-                  <label className="relative cursor-pointer [&_input]:absolute [&_input]:size-px [&_input]:opacity-0 [&_span]:grid [&_span]:min-h-[65px] [&_span]:place-items-center [&_span]:gap-1.5 [&_span]:rounded-[9px] [&_span]:border [&_span]:border-[#dfcdd0] [&_span]:px-0.5 [&_span]:py-2 [&_span]:text-[.8rem] [&_span]:font-[650] [&_span]:text-[#6f414c] hover:[&_span]:border-[#b88c96] [&_input:checked+span]:border-[#831f37] [&_input:checked+span]:bg-[#faeef0] [&_input:checked+span]:text-[#831f37] [&_input:focus-visible+span]:outline-3 [&_input:focus-visible+span]:outline-offset-2 [&_input:focus-visible+span]:outline-[#831f37]" key={allowedRole}>
-                    <input type="radio" name="role" value={allowedRole} checked={role === allowedRole}
+                  <label className="relative min-w-0 cursor-pointer" key={allowedRole}>
+                    <input className="peer sr-only" type="radio" name="role" value={allowedRole} checked={role === allowedRole}
                       onChange={() => setRole(allowedRole)} required />
-                    <span><Icon size={19} aria-hidden="true" />{label}</span>
+                    <span className="flex min-h-12 items-center gap-2 rounded-lg border border-field px-3 py-2.5 text-sm font-medium text-secondary hover:bg-canvas peer-checked:border-brand peer-checked:bg-brand-soft peer-checked:text-brand peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand min-[480px]:px-2.5">
+                      <Icon size={18} className="shrink-0" aria-hidden="true" />{label}
+                    </span>
                   </label>
                 )
               })}
             </div>
           </fieldset>
-          <RegistrationNameFields />
+          <fieldset className="min-w-0">
+            <legend className="mb-2.5 text-sm font-semibold">Personal details</legend>
+            <RegistrationNameFields />
+          </fieldset>
           {role === 'student' && <StudentRegistrationFields />}
-          <EmailField />
-          <PasswordField isNew />
-          {error && <p className="m-0 rounded-lg border border-[#ebc2c2] bg-[#fff1f0] px-[13px] py-[11px] text-[.9rem] leading-normal text-[#872b2b]" role="alert">{error}</p>}
+          <fieldset className="grid min-w-0 gap-3.5">
+            <legend className="mb-2.5 text-sm font-semibold">Sign-in credentials</legend>
+            <EmailField />
+            <PasswordField isNew />
+          </fieldset>
+          <Feedback error={error} />
           <SubmitButton pending={pending}>{pending ? 'Creating account…' : 'Create account'}</SubmitButton>
         </form>
       )}
-    </AuthLayout>
+    </AuthPageContent>
   )
 }

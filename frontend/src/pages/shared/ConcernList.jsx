@@ -6,15 +6,22 @@ import { concernStatuses, statusText } from '../../services/concern-format.js'
 import { FilterBar } from '../../components/FilterBar.jsx'
 import { RejectConcernDialog } from './RejectConcernDialog.jsx'
 export function StatusBadge({ status }) {
-  const color = ['resolved','closed'].includes(status) ? 'bg-[#edf7f1] text-[#28704b]' : status === 'rejected' ? 'bg-[#fff1f0] text-[#a33c3c]' : 'bg-[#f8edef] text-[#831f37]'
+  const colors = {
+    under_review: 'bg-warning-soft text-warning',
+    in_progress: 'bg-warning-soft text-warning',
+    resolved: 'bg-positive-soft text-positive',
+    closed: 'bg-subtle text-secondary',
+    rejected: 'bg-danger-soft text-danger',
+  }
+  const color = colors[status] || 'bg-subtle text-secondary'
   return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap ${color}`}>{statusText(status)}</span>
 }
 export function ConcernRows({ rows, onOpen, staff = false, onReject }) {
-  return rows.map(row => <tr key={row.id} className="border-t border-[#e7dcde] text-sm">
-    <td className="p-4"><p className="text-xs text-[#806b73]">{row.referenceNumber}</p><button className="mt-1 text-left font-semibold text-[#831f37] hover:underline [overflow-wrap:anywhere]" onClick={() => onOpen(row.id)}>{row.title}</button>{staff && <p className="mt-1 text-xs text-[#806b73]">{row.studentName}</p>}</td>
+  return rows.map(row => <tr key={row.id} className="border-t border-line text-sm">
+    <td className="p-4"><p className="text-xs text-muted">{row.referenceNumber}</p><button className="mt-1 text-left font-semibold text-secondary hover:underline [overflow-wrap:anywhere]" onClick={() => onOpen(row.id)}>{row.title}</button>{staff && <p className="mt-1 text-xs text-muted">{row.studentName}</p>}</td>
     <td className="p-4 text-xs">{row.categoryName}</td><td className="p-4"><StatusBadge status={row.status} /></td>
     {staff && <td className="p-4 text-xs">{row.handlerName}</td>}<td className="p-4 text-xs whitespace-nowrap">{dateText(row.createdAt)}</td>
-    <td className="p-4"><div className="flex gap-2"><button type="button" className={buttonClass} onClick={() => onOpen(row.id)}>Details<span className="sr-only"> {row.referenceNumber}</span></button>{onReject&&['submitted','under_review'].includes(row.status)&&!row.handlerName&&<button type="button" className={`${buttonClass} border-[#efd3d7] text-[#aa2d40]`} onClick={()=>onReject(row.id)}>Reject<span className="sr-only"> {row.referenceNumber}</span></button>}</div></td>
+    <td className="p-4"><div className="flex gap-2"><button type="button" className={buttonClass} onClick={() => onOpen(row.id)}>Details<span className="sr-only"> {row.referenceNumber}</span></button>{onReject&&['submitted','under_review'].includes(row.status)&&!row.handlerName&&<button type="button" className={`${buttonClass} border-danger-line text-danger`} onClick={()=>onReject(row.id)}>Reject concern<span className="sr-only"> {row.referenceNumber}</span></button>}</div></td>
   </tr>)
 }
 export function ConcernList({ title, view, staff = false, coordinator = false, onOpen }) {

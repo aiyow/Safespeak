@@ -1,36 +1,8 @@
 # SafeSpeak backend notes
 
-For a fresh GitHub clone, follow the complete [root setup tutorial](../README.md), including the schema-only baseline and all migrations. The notes below also cover existing databases and hosted configuration.
+Use the root guide for [fresh installation](../README.md#fresh-installation), [existing installations](../README.md#update-an-existing-installation), and [recovery](../README.md#troubleshooting-and-alternatives). The guide lists the migration order and options for PowerShell and pgAdmin.
 
-Use the existing SafeSpeak PostgreSQL database with its `users` and `concern_categories` tables. Run the migration using a database administrator or schema owner. Replace the database and owner names in these PowerShell commands if your installation uses different ones.
-
-```powershell
-cd backend
-psql -h localhost -U postgres -d safespeak_db -v ON_ERROR_STOP=1 -f database/001_auth_sessions.sql
-psql -h localhost -U postgres -d safespeak_db
-```
-
-In the interactive `psql` session, create the runtime role once and set its password at the prompt.
-
-```sql
-CREATE ROLE safespeak_app LOGIN;
-\password safespeak_app
-\q
-```
-
-Apply the runtime permissions as the schema owner.
-
-```powershell
-psql -h localhost -U postgres -d safespeak_db -v ON_ERROR_STOP=1 -f database/auth_runtime_grants.sql
-```
-
-After applying the runtime grants, apply the registration migration with the schema owner. This adds course, year level, and section to the existing users table. The backend combines first name, middle initial, and last name into the existing full_name column. Existing accounts can continue to sign in.
-
-```powershell
-psql -h localhost -U postgres -d safespeak_db -v ON_ERROR_STOP=1 -f database/002_registration_details.sql
-```
-
-Copy `.env.example` to `.env` for a fresh checkout. Set `DB_USER=safespeak_app` and enter its password. Keep schema-owner credentials separate from the runtime environment.
+Use setup.sql only on a fresh, empty database. A working database should receive only migrations it is missing. Run schema files as the database owner, then run the app with its safespeak_app login. The module notes below describe the changes introduced by each migration.
 
 ## Run the test flow
 
@@ -77,7 +49,7 @@ FAQ content uses an editable answer list. Add, edit, and remove actions stay in 
 
 Existing installations: apply `database/004_user_access.sql` as the database owner before starting the updated backend. Fresh installations already include it through `database/setup.sql`. No users or category grants are seeded. The migration adds personnel category grants and limited runtime permissions; audit history remains append-only.
 
-Administrators can create accounts with initial passwords, edit details, configure personnel category scope, and activate/deactivate users. Access changes are audited and revoke the target user's sessions. Password resets and permanent user deletion are not included. Personnel access is the union of active category grants and explicit active assignments; concern workflows remain separate.
+Administrators can create accounts with initial passwords, edit details, configure personnel category scope, and activate/deactivate users. Access changes are audited and revoke the target user's sessions. Password resets and permanent user deletion are not included. Category grants determine assignment eligibility. Regular personnel can read their current assigned cases, and authorized intake coordinators can review the queue.
 
 Run `npm run test:users` using the same separate administrator test connection as the FAQ test suite. It creates and removes an isolated `safespeak_users_test_` database. `node scripts/test-users.mjs --preview` exposes a loopback test API at port 5001 for a frontend at localhost:5174; send a line on stdin to stop and remove its database.
 

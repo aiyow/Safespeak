@@ -63,36 +63,36 @@ export function FAQManagement() {
 
   return (
     <section>
-      <p className="mb-3 text-[.67rem] font-semibold tracking-[.15em] text-[#80515c] uppercase">Helpful information</p>
+      <p className="mb-3 text-[.67rem] font-semibold tracking-[.15em] text-muted uppercase">Helpful information</p>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-4">
-          <h1 className="font-[Baskervville,Georgia,serif] text-[clamp(2rem,3vw,2.7rem)] leading-tight">FAQ content</h1>
+          <h1 className="font-sans font-semibold text-[clamp(2rem,3vw,2.7rem)] leading-tight">FAQ content</h1>
           <button type="button" className={primaryClass} disabled={loading || busy || !revision || !pending} onClick={save}>{busy ? 'Saving...' : 'SAVE FAQ'}</button>
         </div>
         <button type="button" className={`${primaryClass} inline-flex items-center gap-2`} disabled={loading || busy || !revision} onClick={() => edit({ question: '', answer: '' })}><Plus size={16} aria-hidden="true" /> Add an FAQ</button>
       </div>
-      <p className="text-sm leading-6 text-[#68595d]">Maintain the answers students and personnel see in Help Desk &amp; FAQ.</p>
-      <div className="mt-3 mb-6 flex flex-wrap items-center justify-between gap-3 text-xs text-[#68595d]">
+      <p className="text-sm leading-6 text-muted">Maintain the answers students and personnel see in Help Desk &amp; FAQ.</p>
+      <div className="mt-3 mb-6 flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
         <p>{pending ? 'Unsaved changes. Additions, edits, and deletions go live only when you click SAVE FAQ.' : 'All changes are saved. Edit answers here, then click SAVE FAQ to update the Help Desk.'}</p>
-        <button type="button" className="text-[#831f37] underline underline-offset-4" disabled={busy || loading} onClick={reload}>Reload saved FAQs</button>
+        <button type="button" className="text-secondary underline underline-offset-4" disabled={busy || loading} onClick={reload}>Reload saved FAQs</button>
       </div>
       <Feedback loading={loading} error={error} reload={reload} />
-      {notice && <p role="status" className="mb-5 rounded-lg border border-[#bfe2d8] bg-[#ecfaf5] p-3 text-sm text-[#155e4a]">{notice}</p>}
-      <section aria-labelledby="faq-answers-title" className="overflow-hidden rounded-xl border border-[#e7dcde] bg-white shadow-[0_4px_18px_#30222606]">
-        <div className="flex items-center justify-between gap-4 border-b border-[#e7dcde] px-6 py-5">
+      {notice && <p role="status" className="mb-5 rounded-lg border border-positive-line bg-positive-soft p-3 text-sm text-positive">{notice}</p>}
+      <section aria-labelledby="faq-answers-title" className="overflow-hidden rounded-xl border border-line bg-white shadow-card">
+        <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-5">
           <h2 id="faq-answers-title" className="text-base font-semibold">FAQ answers</h2>
-          <span className="text-xs text-[#68595d]">{!loading && `${faqs.length} FAQs`}</span>
+          <span className="text-xs text-muted">{!loading && `${faqs.length} FAQs`}</span>
         </div>
         <div className="min-h-24">
           {!loading && faqs.map(faq => (
-            <article key={faq.key} className="flex items-start justify-between gap-4 border-b border-[#e7dcde] px-6 py-6 last:border-b-0 max-[480px]:flex-col">
+            <article key={faq.key} className="flex items-start justify-between gap-4 border-b border-line px-6 py-6 last:border-b-0 max-[480px]:flex-col">
               <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-semibold leading-6 [overflow-wrap:anywhere]">{faq.question}</h3>
-                <p className="mt-2 text-[.8rem] leading-6 whitespace-pre-wrap text-[#68595d] [overflow-wrap:anywhere]">{faq.answer}</p>
+                <p className="mt-2 text-[.8rem] leading-6 whitespace-pre-wrap text-muted [overflow-wrap:anywhere]">{faq.answer}</p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <button type="button" className="rounded-md border border-[#dfcdd2] px-3 py-1.5 text-xs text-[#831f37] hover:bg-[#f8edef]" disabled={busy} onClick={() => edit(faq)}>Edit</button>
-                <button type="button" aria-label={`Delete FAQ: ${faq.question}`} title="Delete FAQ" className="grid size-8 place-items-center rounded-md text-[#80616c] hover:bg-[#f8edef] hover:text-[#831f37]" disabled={busy} onClick={() => setDeleting(faq)}><X size={17} aria-hidden="true" /></button>
+                <button type="button" className="rounded-md border border-field px-3 py-1.5 text-xs text-secondary hover:bg-subtle" disabled={busy} onClick={() => edit(faq)}>Edit</button>
+                <button type="button" aria-label={`Delete FAQ: ${faq.question}`} title="Delete FAQ" className="grid size-8 place-items-center rounded-md text-muted hover:bg-subtle hover:text-secondary" disabled={busy} onClick={() => setDeleting(faq)}><X size={17} aria-hidden="true" /></button>
               </div>
             </article>
           ))}
@@ -102,14 +102,14 @@ export function FAQManagement() {
         <form className="grid gap-4" onSubmit={stageEdit}>
           <label className="grid gap-2 text-sm font-semibold">Question<input autoFocus name="question" required maxLength={300} defaultValue={editor.question} className={inputClass} /></label>
           <label className="grid gap-2 text-sm font-semibold">Answer<textarea name="answer" required maxLength={10000} rows={9} defaultValue={editor.answer} className={inputClass} /></label>
-          <p className="text-xs leading-6 text-[#68595d]">This updates your editing list only. Click SAVE FAQ on the main page to save and publish all changes.</p>
+          <p className="text-xs leading-6 text-muted">This updates your editing list only. Click SAVE FAQ on the main page to save and publish all changes.</p>
           <Feedback error={editorError} />
           <div className="flex justify-end gap-3"><button type="button" className={buttonClass} onClick={() => setEditor(null)}>Cancel</button><button className={primaryClass}>Apply to list</button></div>
         </form>
       </Modal>}
       {deleting && <Modal title="Remove FAQ from the list?" onClose={() => setDeleting(null)}>
         <p className="mb-3 font-semibold [overflow-wrap:anywhere]">{deleting.question}</p>
-        <p className="text-sm leading-6 text-[#68595d]">It will remain visible to students and personnel until you click SAVE FAQ. Saving will permanently delete it and preserve its audit history.</p>
+        <p className="text-sm leading-6 text-muted">It will remain visible to students and personnel until you click SAVE FAQ. Saving will permanently delete it and preserve its audit history.</p>
         <div className="mt-5 flex justify-end gap-3"><button type="button" className={buttonClass} onClick={() => setDeleting(null)}>Cancel</button><button type="button" className={primaryClass} onClick={() => { setFaqs(previous => previous.filter(faq => faq.key !== deleting.key)); setDirty(true); setNotice(''); setDeleting(null) }}>Remove from list</button></div>
       </Modal>}
     </section>

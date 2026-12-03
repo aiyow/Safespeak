@@ -1,1 +1,186 @@
 @import "tailwindcss";
+@import "./motion.css";
+
+@font-face {
+  font-family: Inter;
+  src: url("/fonts/InterVariable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: Inter, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-subtle: #f1f5f9;
+  --color-line: #e2e8f0;
+  --color-field: #cbd5e1;
+  --color-ink: #0f172a;
+  --color-secondary: #334155;
+  --color-muted: #475569;
+  --color-quiet: #64748b;
+  --color-sidebar: #0f172a;
+  --color-sidebar-muted: #cbd5e1;
+  --color-burgundy: #29131b;
+  --color-burgundy-top: #431726;
+  --color-burgundy-bottom: #1d1117;
+  --color-burgundy-hover: #462332;
+  --color-burgundy-active: #602638;
+  --color-burgundy-text: #f3e4e9;
+  --color-burgundy-muted: #d9bbc5;
+  --color-burgundy-scroll: #825266;
+  --color-brand: #be123c;
+  --color-brand-hover: #9f1239;
+  --color-brand-light: #fda4af;
+  --color-brand-soft: #fff1f2;
+  --color-brand-line: #fecdd3;
+  --color-positive: #166534;
+  --color-positive-soft: #f0fdf4;
+  --color-positive-line: #bbf7d0;
+  --color-warning: #854d0e;
+  --color-warning-soft: #fefce8;
+  --color-danger: #991b1b;
+  --color-danger-soft: #fef2f2;
+  --color-danger-line: #fecaca;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04);
+  --shadow-popover: 0 12px 30px rgb(15 23 42 / 0.12);
+}
+
+@layer base {
+  html {
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-field) var(--color-canvas);
+  }
+
+  body {
+    @apply m-0 min-h-screen bg-canvas font-sans text-ink antialiased;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .auth-stage {
+    padding-block: 1.25rem;
+  }
+
+  /* Only the form scrolls, so role fields can expand without moving the tabs or illustration. */
+  @media (min-height: 520px) {
+    .auth-stage {
+      --auth-inset: clamp(1.25rem, 4svh, 2.75rem);
+      display: grid;
+      place-items: center;
+      padding-block: var(--auth-inset);
+    }
+
+    .auth-card {
+      block-size: min(39rem, calc(100svh - 2 * var(--auth-inset)));
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .auth-pane {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .auth-form-scroll {
+      overflow-y: auto;
+      scrollbar-gutter: stable both-edges;
+    }
+  }
+
+  @media (min-width: 900px) and (min-height: 520px) {
+    .auth-card {
+      block-size: min(43rem, calc(100svh - 2 * var(--auth-inset)));
+      grid-template-rows: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-height: 650px) {
+    .auth-illustration {
+      /* Keep the mark clear of the heading on short desktop displays. */
+      zoom: 0.8;
+    }
+  }
+
+  .auth-backdrop {
+    background: linear-gradient(145deg, #fbf2f5, #f8f8fc 54%, #eaf0fa);
+  }
+
+  .auth-backdrop::before,
+  .auth-backdrop::after {
+    content: "";
+    position: absolute;
+    width: clamp(32rem, 72vw, 84rem);
+    aspect-ratio: 1.15;
+    mask-image: radial-gradient(ellipse closest-side, #000 12%, transparent 100%);
+  }
+
+  .auth-backdrop::before {
+    top: clamp(-17rem, -24vh, -8rem);
+    left: -21%;
+    background:
+      repeating-radial-gradient(ellipse at center, transparent 0 27px, #9f123925 28px 29px, transparent 30px 48px),
+      radial-gradient(ellipse, #eac0cd, #f7e0e8 60%, transparent 78%);
+  }
+
+  .auth-backdrop::after {
+    right: -24%;
+    bottom: clamp(-21rem, -32vh, -10rem);
+    background:
+      repeating-radial-gradient(ellipse at center, transparent 0 32px, #334e8526 33px 34px, transparent 35px 53px),
+      radial-gradient(ellipse, #c1cfe9, #e2eafa 62%, transparent 80%);
+  }
+
+  .auth-stage[data-registration="true"] .auth-backdrop::before {
+    translate: 3.5rem -1.25rem;
+  }
+
+  .auth-stage[data-registration="true"] .auth-backdrop::after {
+    translate: -3.5rem 1.5rem;
+  }
+
+  .auth-switcher::before {
+    content: "";
+    position: absolute;
+    inset: 0.25rem auto 0.25rem 0.25rem;
+    width: calc((100% - 0.75rem) / 2);
+    border-radius: 0.5rem;
+    background: var(--color-surface);
+    box-shadow: 0 1px 3px rgb(15 23 42 / 0.12);
+    pointer-events: none;
+  }
+
+  .auth-stage[data-registration="true"] .auth-switcher::before {
+    translate: calc(100% + 0.25rem) 0;
+  }
+
+  .account-field {
+    @apply grid min-w-0 content-start gap-2 text-sm;
+  }
+
+  .account-field label {
+    @apply font-medium text-ink;
+  }
+
+  .account-field :is(input, select) {
+    @apply min-h-12 w-full min-w-0 rounded-lg border border-field bg-surface px-3 py-2.5 text-base text-ink placeholder:text-quiet hover:border-quiet focus:border-brand sm:text-sm;
+  }
+
+  .identity-grid {
+    background-image:
+      linear-gradient(rgb(148 163 184 / 0.13) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(148 163 184 / 0.13) 1px, transparent 1px);
+    background-size: 32px 32px;
+    mask-image: linear-gradient(140deg, transparent 18%, black 78%);
+  }
+}
