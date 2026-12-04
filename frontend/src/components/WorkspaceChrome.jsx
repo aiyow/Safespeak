@@ -95,9 +95,9 @@ export function WorkspaceMetrics({ metrics }) {
   )
 }
 
-export function WorkspaceTable({ id, title, description, columns, action, children }) {
+export function WorkspaceTable({ id, title, description, columns, action, children, flat = false }) {
   return (
-    <section className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface shadow-card" aria-labelledby={id}>
+    <section className={`min-w-0 overflow-hidden border-line bg-surface ${flat?'border-y':'rounded-xl border shadow-card'}`} aria-labelledby={id}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-[clamp(16px,2vw,24px)] py-4">
         <div className="min-w-0">
           <h2 id={id} className="text-base leading-snug font-semibold">{title}</h2>

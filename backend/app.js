@@ -7,6 +7,11 @@ import { pool } from './config/db.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import { z } from 'zod';
+import { requireSession } from './middleware/session.js';
+import { apiError,originGuard,validate } from './middleware/api.js';
+import { facultyPersonnel } from './services/concerns.js';
 import usersRouter from './routes/users.js';
 import faqRouter from './routes/faqs.js';
 import { clientOrigin, trustLoopbackProxy } from './config/auth.js';
@@ -49,6 +54,13 @@ app.get('/api/v1/health', async (req, res) => {
     });
   }
 });
+
+// The faculty picker can read only names and selection IDs for an active Faculty category.
+app.get('/api/v1/categories', (req,res,next)=>req.query.facultyPersonnelFor===undefined?next('route'):next(), originGuard, cookieParser(), requireSession, async(req,res)=>{
+  if(req.user.role!=='student')return res.status(403).json({message:'Student access is required.'});
+  const categoryId=validate(z.uuid('Choose a Faculty category.'),req.query.facultyPersonnelFor);
+  res.json({success:true,data:await facultyPersonnel(pool,categoryId)});
+},apiError);
 
 // Retrieve active concern categories
 app.get('/api/v1/categories', async (req, res) => {

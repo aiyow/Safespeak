@@ -1,6 +1,6 @@
 # SafeSpeak system manual
 
-SafeSpeak is the College of Computing Studies (CCS) concern portal. Students submit and track concerns, intake coordinators manage the queue, assigned personnel handle cases, and administrators manage accounts and system configuration. This manual describes the application in the repository as of December 3, 2026. The [Word user manual](USER_MANUAL.docx) provides a shorter screen-by-screen orientation.
+SafeSpeak is the College of Computing Studies (CCS) concern portal. Students submit and track concerns, coordinators manage the queue, assigned personnel handle cases, and administrators manage accounts and system configuration. This manual describes the application in the repository as of December 3, 2026. The [Word user manual](USER_MANUAL.docx) provides a shorter screen-by-screen orientation.
 
 ## Contents
 
@@ -37,7 +37,7 @@ flowchart LR
 | Area | Implementation and entry points |
 | --- | --- |
 | Frontend | React 19, React Router 7, Vite 8, Tailwind CSS 4, Axios, and Lucide icons. [App routing](../frontend/src/App.jsx) mounts session and notification providers and routes to the three dashboards. |
-| Workspaces | `/dashboard/student`, `/dashboard/personnel`, and `/dashboard/admin`. The intake coordinator uses the personnel dashboard. `/login` and `/register` are the signed-out screens. Dashboards use query parameters such as `concern`, `referral`, `profile`, and `notifications` where supported. |
+| Workspaces | `/dashboard/student`, `/dashboard/personnel`, and `/dashboard/admin`. The coordinator uses the personnel dashboard. `/login` and `/register` are the signed-out screens. Dashboards use query parameters such as `concern`, `referral`, `profile`, and `notifications` where supported. |
 | Frontend state | [AccountGate](../frontend/src/app/AccountGate.jsx) checks the authenticated role. [AuthProvider](../frontend/src/context/AuthProvider.jsx) maintains the session view, [API client](../frontend/src/services/api.js) wraps Axios, and [useApiList](../frontend/src/hooks/useApiList.js) loads module data and supports reloads. |
 | Backend | Node.js ES modules, Express 5, `pg` 8, Zod 4, Multer 2, bcryptjs, jsonwebtoken, Helmet, CORS, and express-rate-limit. [server.js](../backend/server.js) verifies database connectivity and starts the HTTP listener. [app.js](../backend/app.js) mounts the routers. |
 | Request processing | `backend/routes/` defines endpoint contracts. `backend/middleware/` provides session, origin, role, validation, and error handling. `backend/services/` contains permissions and persistence for each domain. |
@@ -49,11 +49,11 @@ flowchart LR
 | Role | Case access | Responsibilities |
 | --- | --- | --- |
 | Student | Own concerns, own case attachments, public replies, and public status history | Submit a concern, save drafts locally, track the reference, reply while the case is open, and read outcomes. |
-| Personnel | Cases with their own current assignment, plus referral records they requested | Handle assigned cases, start work, send public replies or internal notes, request a handoff, and resolve cases. |
-| Intake Coordinator | All concern records, attachments, personnel history, and referral records | Review intake, assign or reassign, correct categories, reject unassigned intake, review referrals, and close resolved cases. Starting or resolving a case requires holding its current assignment. |
+| Personnel | Cases with their own current assignment, plus referral records they requested | Handle assigned cases, start work, reply to the student, request a handoff, and resolve cases. |
+| Coordinator | All concern records, attachments, personnel history, and referral records | Review intake, assign or reassign, correct categories, reject unassigned intake, review referrals, and close resolved cases. Starting or resolving a case requires holding its current assignment. |
 | Admin | Aggregate reports and allowed audit events | Manage users, personnel eligibility, coordinator permission, categories, FAQs, and portal settings. Case details, attachments, messaging, and case actions require the applicable student or personnel permissions. |
 
-The database roles for users are `student`, `personnel`, and `admin`. Intake Coordinator is the `is_intake_coordinator` flag on an active personnel account. A category grant makes personnel eligible to receive an assignment in that active category. Case visibility is based on ownership, current assignment, or coordinator permission. Existing case access follows the current assignment until that assignment ends. [Access rules](../backend/services/user-access.js), [concern workflow](../backend/services/concern-workflow.js), and [attachment authorization](../backend/routes/concerns.js).
+The database roles for users are `student`, `personnel`, and `admin`. Coordinator is the `is_intake_coordinator` flag on an active personnel account. A category grant makes personnel eligible to receive an assignment in that active category. Case visibility is based on ownership, current assignment, or coordinator permission. Existing case access follows the current assignment until that assignment ends. [Access rules](../backend/services/user-access.js), [concern workflow](../backend/services/concern-workflow.js), and [attachment authorization](../backend/routes/concerns.js).
 
 ## 3. Account and shared workflows
 
@@ -83,7 +83,8 @@ Open the account menu, select **Profile**, and save changes to your full name or
 
 ### Submit a concern
 
-1. Go to **Submit a concern** and enter a title of up to 200 characters, an active category, and a description of up to 5,000 characters. A signed-in student submits under their own account. The implemented form records identified concerns.
+1. Go to **Submit a concern** and enter a title of up to 200 characters, an active category, and a description of up to 5,000 characters. Choose **Use my real name** or **Submit anonymously**. For anonymous cases, coordinators and handlers see **Anonymous student** on the case and its replies, and the app shows them generic attachment names. The account stays linked for tracking and administrator audit logs. Students should check their text and attachments for identifying details before submitting.
+   For the **Faculty** category, **Faculty member (optional)** lists active Personnel accounts with Faculty eligibility. Selecting a name records it in the concern description. The coordinator assigns the concern separately.
 2. Attach up to three optional PDF, JPEG, or PNG files, each up to 5 MiB (5,242,880 bytes, displayed as 5 MB). For JPEG, use `.jpg` or `.jpeg`.
 3. Choose **Submit concern** and **Confirm submission**. Keep the receipt reference and open **View concern** to track the case. PostgreSQL generates a reference such as `SS-2026-000001`. The initial status is **Submitted** and the case has no handler until assigned.
 4. If the response is interrupted, retry the same submission from the form. The server uses the student ID, the form's UUID, and a SHA-256 fingerprint of normalized form fields and the ordered files. An exact retry returns the original receipt. Reusing the UUID with changed content produces a conflict.
@@ -92,7 +93,7 @@ When intake is paused, the form displays the administrator's explanation. The se
 
 ### Save drafts and follow a case
 
-- Choose **Save draft** for unfinished work. **Saved drafts in this browser** lets you reopen or discard a draft. Drafts store title, category ID, description, identifiers, version, and timestamp in local storage scoped to the signed-in account. Files must be selected again after reopening. Drafts stay with that browser profile and do not sync across devices. Browser storage can remain after sign-out, so discard sensitive drafts on a shared device if you no longer need them.
+- Choose **Save draft** for unfinished work. **Saved drafts in this browser** lets you reopen or discard a draft. Drafts store title, category ID, description, identity choice, identifiers, version, and timestamp in local storage scoped to the signed-in account. Files must be selected again after reopening. Drafts stay with that browser profile and do not sync across devices. Browser storage can remain after sign-out, so discard sensitive drafts on a shared device if you no longer need them.
 - Open **My concerns**, filter or search by reference or title, and select **Details**. The details page shows the submitted content, handler name when present, attachments, public status timeline, conversation, and any resolution summary. A rejection reason appears in the history.
 - Use the conversation to reply while the case is submitted, under review, assigned, or in progress. Messages are read-only after resolution, rejection, or closure. The original concern is read-only after submission. The coordinator has a separate category correction action.
 - Open image attachments for inline preview, zoom, and reset. Download the original for an offline copy. PDF attachments are download links.
@@ -119,14 +120,14 @@ flowchart LR
 | --- | --- | --- |
 | New form | Student confirms submission | `submitted`. A case, initial status event, audit entry, and applicable notifications are created. |
 | `submitted` | Coordinator selects **Update status** and starts review | `under_review`. The coordinator can ask for clarification through a student-visible reply. |
-| `under_review` | Coordinator uses **Assign responsibility** | `assigned`. The target must be active personnel with eligibility for the active category. |
+| `under_review` | Coordinator uses **Assign Personnel**, searches by name, and confirms the selection | `assigned`. The target must be another active personnel member with eligibility for the active category. |
 | `assigned` | Current handler uses **Update status** and starts work | `in_progress`. |
 | `assigned` or `in_progress` | Coordinator reassigns or approves a referral | Status stays the same. The old assignment ends and a new one begins. Manual reassignment requires a reason. |
 | `in_progress` | Current handler records and confirms a resolution | `resolved`. A written resolution is required and visible to the student. A pending referral is cancelled. |
 | `resolved` | Coordinator confirms closure | `closed`. The case retains its prior history and resolution. |
 | `submitted` or `under_review` | Coordinator uses **Reject concern** | `rejected`. The case must have no assignment history and the student receives the written reason in case history. |
 
-Coordinators use **Concern queue**, while assigned personnel use **My assignments**. Lists support search and applicable status, category, date, or assignee filters. Coordinators can use **Correct category** on an open case with a reason. The destination category must be active. If a handler is assigned, that handler must be eligible for the destination category before the correction. Recategorization cancels a pending referral. [Case action UI](../frontend/src/pages/shared/ConcernDetails.jsx) and [server transition rules](../backend/services/concern-workflow.js).
+Coordinators review incoming cases in **Concern queue**. Use the status shortcuts to find submitted concerns, cases under review, or resolved cases awaiting closure. **My assignments** is always available to regular personnel and appears for a coordinator when that coordinator has an assigned case. Lists support search and applicable status, category, date, or assignee filters. Coordinators can use **Correct category** on an open case with a reason. The destination category must be active. If a handler is assigned, that handler must be eligible for the destination category before the correction. Recategorization cancels a pending referral. [Case action UI](../frontend/src/pages/shared/ConcernDetails.jsx) and [server transition rules](../backend/services/concern-workflow.js).
 
 Use `student_visible` for student conversation and `internal` for notes restricted to authorized personnel. Students see status history, including written resolution and rejection reasons. Staff also see assignment, category, and referral activity. Status notes other than resolution and rejection are staff-only. Resolution, rejection, and closure end messaging. The workflow provides no transition that reopens a closed or rejected concern.
 
@@ -186,7 +187,8 @@ Most resource responses wrap records in `{ data }` and lists with pagination inc
 
 | Method and path | Access | Contract |
 | --- | --- | --- |
-| `POST /concerns` | Student | Multipart `clientSubmissionId`, `title`, `categoryId`, `description`, with optional repeated `attachments` parts. Returns `id`, `referenceNumber`, `status`, `createdAt`, and `repeated`. |
+| `GET /categories?facultyPersonnelFor=<category ID>` | Student | Returns the IDs and names of active Personnel accounts eligible for the active Faculty category. |
+| `POST /concerns` | Student | Multipart `clientSubmissionId`, `title`, `categoryId`, `description`, optional `facultyPersonnelId` for Faculty concerns, optional `isAnonymous` (`true` or `false`, default `false`), and optional repeated `attachments` parts. Returns `id`, `referenceNumber`, `status`, `createdAt`, and `repeated`. |
 | `GET /concerns` | Scoped student or personnel | Filters include `view=mine\|queue\|assigned`, `search`, `status`, `categoryId`, `from`, `to`, and paging. Coordinator only for queue and `assigneeId`. Staff search also includes student name. |
 | `GET /concerns/summary` | Scoped student or personnel | Returns `total`, `awaitingReview`, `inProgress`, `resolved`, and `assignedToYou` for the caller's scope. |
 | `GET /concerns/:id` | Case access | Returns details, case revision in `updatedAt`, attachment metadata, and action flags. |
@@ -250,7 +252,7 @@ The current schema has 15 application tables in `public`. Most primary keys are 
 | `auth_sessions` | Primary key `token_hash`, user foreign key, and expiration. Indexed by user and expiry. |
 | `concern_categories` | Unique normalized name, description, activity state, sort order, and timestamps. |
 | `personnel_category_access` | Many-to-many eligibility between personnel user ID and category ID, with a composite primary key. |
-| `concerns` | Owning student, category, reference, title, description, status, identified/anonymous field, resolution summary, timestamps, client submission UUID, and content hash. The application sets `is_anonymous=false` on submission. |
+| `concerns` | Owning student, category, reference, title, description, status, resolution summary, timestamps, client submission UUID, and content hash. `is_anonymous` stores the student's chosen identity display. |
 | `concern_attachments` | Concern and uploader references, original name, storage key, MIME type, byte count, and timestamp. |
 | `concern_assignments` | Concern, assigned user, assigning user, note, assignment time, and end time. A partial unique index permits a single row with `ended_at IS NULL` per concern. |
 | `concern_status_history` | Concern, old and new status, actor, reason, and timestamp. |
@@ -359,6 +361,7 @@ Use `backend/database/setup.sql` for fresh installations. When upgrading, record
 | 12 | `010_concern_workflow.sql` | Case activity, concern revision trigger, and workflow grants. |
 | 13 | `011_referrals_notifications.sql` | Referral handoff linkage, one pending referral per case, notification event deduplication, and grants. Stops if duplicate pending legacy requests exist. |
 | 14 | `012_reports_profile_settings.sql` | Grants used by reporting and portal settings. |
+| 15 | `013_anonymous_concerns_grant.sql` | Runtime read access to the existing anonymity flag. |
 
 Migrations are applied manually and the Node process does not run them on startup. If a migration fails, identify the failing file and resolve it before continuing. Deploy matching backend and frontend versions after applying their schema changes. Re-running `005` can overwrite managed category activation, and the schema baseline assumes an empty database. [Migration entry point](../backend/database/setup.sql), [database update walkthrough](../README.md), and [backend rollout notes](../backend/README.md).
 

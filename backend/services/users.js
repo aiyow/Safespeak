@@ -18,7 +18,7 @@ export async function saveUser(actor,id,input) {
     if(id&&before.updatedAt!==input.updatedAt)throw fail('This account changed. Close the editor and reload the latest details.',409);
     const next=before?{...before,...input}:{...input,fullName:input.middleInitial?`${input.firstName} ${input.middleInitial}. ${input.lastName}`:`${input.firstName} ${input.lastName}`};
     for(const field of profile)next[field]??=null;
-    if(input.isIntakeCoordinator && next.role!=='personnel')throw fail('Intake Coordinator permission is available only for personnel.');
+    if(input.isIntakeCoordinator && next.role!=='personnel')throw fail('Coordinator permission is available only for personnel.');
     next.isIntakeCoordinator=next.role==='personnel'?(input.isIntakeCoordinator??before?.isIntakeCoordinator??false):false;
     const categories=[...(input.categoryIds??before?.categoryIds??[])].sort();
     if(next.role!=='personnel'&&input.categoryIds?.length)throw fail('Category scope is available only for personnel.');

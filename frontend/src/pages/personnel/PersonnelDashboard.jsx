@@ -28,12 +28,15 @@ const metrics = [
   { label: 'Resolved', value: '', detail: 'Recorded outcomes', icon: Check },
 ]
 
-function PersonnelOverview({ name, onSelect, onOpen, coordinator }) {
+function PersonnelOverview({ name, onSelect, onOpen, coordinator, hasAssignments }) {
   const access = useApiList('/access/me')
   const summary = useApiList('/concerns/summary')
   const recent = useApiList('/concerns', { view: coordinator ? 'queue' : 'assigned', pageSize: 5 })
   const keys = ['total','awaitingReview','assignedToYou','resolved']
-  const liveMetrics = metrics.map((metric,index) => ({...metric,label:index===0?(coordinator?'Concern queue':'Your assigned cases'):metric.label,value:summary.loading||summary.error?'':summary.data[keys[index]]??''}))
+  const liveMetrics = metrics.flatMap((metric,index) => {
+    if(index===2&&coordinator&&!hasAssignments)return []
+    return [{...metric,label:index===0?(coordinator?'Concern queue':'Your assigned cases'):metric.label,value:summary.loading||summary.error?'':summary.data[keys[index]]??''}]
+  })
   return (
     <>
       <WorkspaceIntro
@@ -68,14 +71,22 @@ export function PersonnelDashboard() {
   const { user } = useAuth()
   const [sectionKey, setSelected] = useState('overview')
   const [params, setParams] = useSearchParams()
+  const assignments = useApiList('/concerns', { view: 'assigned', pageSize: 1 })
   const concernId = params.get('concern'), referralId = params.get('referral')
   const selected = concernId ? (params.get('from') === 'assignments' ? 'assignments' : user.isIntakeCoordinator ? 'queue' : 'assignments') : referralId ? 'referrals' : params.has('notifications') ? 'notifications' : params.has('profile') ? 'profile' : sectionKey
-  const visibleSections = sections.filter(item => item.key !== 'queue' || user.isIntakeCoordinator)
+  // Keep existing personal cases reachable for coordinators who also handle concerns.
+  const hasAssignments = assignments.pagination.total > 0
+  const visibleSections = sections.filter(item => {
+    if(item.key==='queue')return user.isIntakeCoordinator
+    if(item.key==='assignments')return !user.isIntakeCoordinator||hasAssignments||selected==='assignments'
+    return true
+  })
   const section = sections.find(item => item.key === selected) || { label: selected === 'profile' ? 'Profile' : 'Notifications' }
   const firstName = user.fullName.trim().split(/\s+/)[0]
 
   function selectSection(key) {
     setSelected(key)
+    if(user.isIntakeCoordinator)assignments.reload()
     setParams(['notifications','profile'].includes(key) ? {[key]: '1'} : {}, { replace: true })
     window.scrollTo(0, 0)
     return true
@@ -93,13 +104,13 @@ export function PersonnelDashboard() {
   return (
     <div className="grid min-h-svh grid-cols-[232px_minmax(0,1fr)] bg-canvas max-[720px]:grid-cols-1 max-[720px]:grid-rows-[auto_1fr] [&>div]:flex [&>div]:flex-col [&_main]:flex-1" data-role="personnel">
       <WorkspaceSidebar label="Personnel workspace" sections={visibleSections} selected={selected} onSelect={selectSection}>
-        <WorkspaceSidebarProfile name={user.fullName} role={user.isIntakeCoordinator ? 'Intake Coordinator' : 'CCS Personnel'} />
+        <WorkspaceSidebarProfile name={user.fullName} role={user.isIntakeCoordinator ? 'Coordinator' : 'Personnel'} />
       </WorkspaceSidebar>
       <div className="min-w-0">
-        <WorkspaceTopbar label="Personnel workspace" section={section.label} role={user.isIntakeCoordinator ? "Intake Coordinator" : "CCS Personnel"} name={user.fullName} onNotificationNavigate={navigateNotification} />
+        <WorkspaceTopbar label="Personnel workspace" section={section.label} role={user.isIntakeCoordinator ? "Coordinator" : "Personnel"} name={user.fullName} onNotificationNavigate={navigateNotification} />
         <main className="workspace-main mx-auto w-full max-w-[1400px] px-[clamp(16px,3.5vw,40px)] pt-7 pb-10">
-          {selected === 'overview' && <PersonnelOverview name={firstName} onSelect={selectSection} onOpen={openConcern} coordinator={user.isIntakeCoordinator} />}
-          {['queue','assignments'].includes(selected) && (concernId ? <ConcernDetails key={concernId} id={concernId} backLabel={selected === 'queue' ? 'Back to concern queue' : 'Back to my assignments'} onBack={() => selectSection(selected)} onOpenReferral={openReferral} /> : selected === 'queue' && user.isIntakeCoordinator ? <ConcernQueue onOpen={openConcern} /> : <MyAssignments onOpen={id => openConcern(id, true)} />)}
+          {selected === 'overview' && <PersonnelOverview name={firstName} onSelect={selectSection} onOpen={openConcern} coordinator={user.isIntakeCoordinator} hasAssignments={hasAssignments} />}
+          {['queue','assignments'].includes(selected) && (concernId ? <ConcernDetails key={concernId} id={concernId} backLabel={selected === 'queue' ? 'Back to concern queue' : 'Back to my assignments'} onBack={() => selectSection(selected)} onOpenReferral={openReferral} onChanged={user.isIntakeCoordinator ? assignments.reload : undefined} /> : selected === 'queue' && user.isIntakeCoordinator ? <ConcernQueue onOpen={openConcern} /> : <MyAssignments onOpen={id => openConcern(id, true)} />)}
           {selected === 'referrals' && <Referrals id={referralId} onOpen={openReferral} onBack={() => selectSection('referrals')} onOpenConcern={openConcern} />}
           {selected === 'notifications' && <Notifications onNavigate={navigateNotification} />}
           {selected === 'profile' && <Profile />}

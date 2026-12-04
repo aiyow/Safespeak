@@ -8,7 +8,7 @@ import { WorkspaceAvatar, WorkspaceTable } from '../../components/WorkspaceChrom
 import { RegistrationNameFields } from '../../components/RegistrationFields.jsx'
 import { PasswordField } from '../../components/PasswordField.jsx'
 import { ModuleTitle, Feedback, Pagination, Modal, inputClass, buttonClass, primaryClass } from '../../components/ModuleUI.jsx'
-const roleNames = { student: 'Student', personnel: 'CCS Personnel', admin: 'Administrator' }
+const roleNames = { student: 'Student', personnel: 'Personnel', admin: 'Administrator' }
 const profileFields = ['course', 'studentNumber', 'yearLevel', 'section']
 
 function scopeDescription(account) {
@@ -70,7 +70,7 @@ function UserEditor({ record, onClose, onSaved }) {
         <label className="grid gap-2 text-sm font-semibold">Email<input name="email" type="email" defaultValue={record?.email} maxLength={255} required autoComplete="off" className={inputClass} /></label>
         <label className="grid gap-2 text-sm font-semibold">Role<select value={role} onChange={event => setRole(event.target.value)} disabled={self} className={inputClass}>{Object.entries(roleNames).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={active} disabled={self} onChange={event => setActive(event.target.checked)} /> Active account</label>
-        {role === 'personnel' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={coordinator} onChange={event => setCoordinator(event.target.checked)} className="accent-brand" /> Intake Coordinator</label>}
+        {role === 'personnel' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={coordinator} onChange={event => setCoordinator(event.target.checked)} className="accent-brand" /> Coordinator</label>}
         {self && <p className="text-xs text-muted">Your own role and active status cannot be changed here.</p>}
         {!record && <PasswordField isNew />}
         {role === 'student' && <fieldset className="grid min-w-0 grid-cols-2 gap-3 max-[420px]:grid-cols-1"><legend className="mb-3 text-sm font-semibold">Student details</legend>
@@ -100,7 +100,7 @@ function UserEditor({ record, onClose, onSaved }) {
         </div>
       </fieldset>
     </form>
-    {pending && <div><h3 className="mb-3 font-semibold">Confirm account access</h3><dl className="grid gap-2 text-sm"><dt className="font-semibold">Role</dt><dd>{roleNames[role]}</dd><dt className="font-semibold">Intake Coordinator</dt><dd>{role === 'personnel' && coordinator ? 'Yes — can review all submitted concerns' : 'No'}</dd><dt className="font-semibold">Status</dt><dd>{active ? 'Active' : 'Inactive'}</dd>{role === 'personnel' && <><dt className="font-semibold">Category eligibility</dt><dd>{choices.filter(category => scope.includes(category.id)).map(category => category.name).join(', ') || 'No category access'}</dd></>}</dl><p className="mt-4 text-sm leading-6 text-muted">These changes take effect immediately. Existing sessions are revoked when account access changes.</p><div className="mt-5 flex justify-end gap-3"><button type="button" className={buttonClass} disabled={busy} onClick={() => setPending(null)}>Back</button><button type="button" className={primaryClass} disabled={busy} onClick={() => commit(pending)}>{busy ? 'Saving...' : 'Confirm and save'}</button></div></div>}
+    {pending && <div><h3 className="mb-3 font-semibold">Confirm account access</h3><dl className="grid gap-2 text-sm"><dt className="font-semibold">Role</dt><dd>{roleNames[role]}</dd><dt className="font-semibold">Coordinator</dt><dd>{role === 'personnel' && coordinator ? 'Yes — can review all submitted concerns' : 'No'}</dd><dt className="font-semibold">Status</dt><dd>{active ? 'Active' : 'Inactive'}</dd>{role === 'personnel' && <><dt className="font-semibold">Category eligibility</dt><dd>{choices.filter(category => scope.includes(category.id)).map(category => category.name).join(', ') || 'No category access'}</dd></>}</dl><p className="mt-4 text-sm leading-6 text-muted">These changes take effect immediately. Existing sessions are revoked when account access changes.</p><div className="mt-5 flex justify-end gap-3"><button type="button" className={buttonClass} disabled={busy} onClick={() => setPending(null)}>Back</button><button type="button" className={primaryClass} disabled={busy} onClick={() => commit(pending)}>{busy ? 'Saving...' : 'Confirm and save'}</button></div></div>}
   </Modal>
 }
 
@@ -130,7 +130,7 @@ export function UsersAccess() {
     <Feedback loading={list.loading || opening} error={error || list.error} reload={list.reload} />
     {notice && <p role="status" className="mb-4 text-sm text-positive">{notice}</p>}
     <WorkspaceTable id="users-table-title" title="User accounts" columns={['Account', 'Role', 'Status', 'Access / eligibility', 'Action']}>
-      {!list.loading && list.data.map(account => <tr key={account.id} className="border-t border-line text-sm"><td className="p-4"><div className="flex items-center gap-3"><WorkspaceAvatar name={account.fullName} /><div className="max-w-xs [overflow-wrap:anywhere]"><strong>{account.fullName}</strong><p className="mt-1 text-xs text-muted">{account.email}</p></div></div></td><td className="p-4">{roleNames[account.role]}{account.isIntakeCoordinator && <span className="mt-1 block text-xs text-secondary">Intake Coordinator</span>}</td><td className="p-4">{account.isActive ? 'Active' : 'Inactive'}</td><td className="max-w-xs p-4 text-xs leading-6 text-muted">{scopeDescription(account)}</td><td className="p-4"><button type="button" className={buttonClass} disabled={opening} onClick={() => openUser(account.id)}>Edit<span className="sr-only"> {account.fullName}</span></button></td></tr>)}
+      {!list.loading && list.data.map(account => <tr key={account.id} className="border-t border-line text-sm"><td className="p-4"><div className="flex items-center gap-3"><WorkspaceAvatar name={account.fullName} /><div className="max-w-xs [overflow-wrap:anywhere]"><strong>{account.fullName}</strong><p className="mt-1 text-xs text-muted">{account.email}</p></div></div></td><td className="p-4">{roleNames[account.role]}{account.isIntakeCoordinator && <span className="mt-1 block text-xs text-secondary">Coordinator</span>}</td><td className="p-4">{account.isActive ? 'Active' : 'Inactive'}</td><td className="max-w-xs p-4 text-xs leading-6 text-muted">{scopeDescription(account)}</td><td className="p-4"><button type="button" className={buttonClass} disabled={opening} onClick={() => openUser(account.id)}>Edit<span className="sr-only"> {account.fullName}</span></button></td></tr>)}
     </WorkspaceTable><Pagination {...list} page={filters.page} onPage={page => setFilters(previous => ({ ...previous, page }))} />
     {(creating || editor) && <UserEditor record={editor} onClose={() => { setCreating(false); setEditor(null) }} onSaved={saved} />}
   </section>

@@ -53,8 +53,7 @@
   }
 
   .motion-nav svg,
-  .motion-chevron,
-  .motion-shortcut {
+  .motion-chevron {
     transition:
       translate var(--motion-control) var(--motion-ease),
       rotate var(--motion-panel) var(--motion-ease),
@@ -197,6 +196,10 @@
       block-size: auto;
       opacity: 1;
     }
+
+    .motion-disclosure-popup[open]::details-content {
+      overflow: visible;
+    }
   }
 
   @supports not ((interpolate-size: allow-keywords) and selector(details::details-content)) {
@@ -215,9 +218,4 @@
     background-color: var(--color-canvas);
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    .motion-shortcut:hover {
-      translate: 0 -2px;
-    }
-  }
 }

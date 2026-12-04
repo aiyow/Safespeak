@@ -13,7 +13,7 @@ const root=new pg.Pool({host:process.env.DB_HOST,port:Number(process.env.DB_PORT
 let pool,server,created=false;
 try {
  await root.query(`CREATE DATABASE "${database}"`);created=true;process.env.DB_NAME=database;pool=(await import('../config/db.js')).pool;
- for(const file of ['000_initial_schema.sql','001_auth_sessions.sql','auth_runtime_grants.sql','002_registration_details.sql','003_faq_audit_permissions.sql','004_user_access.sql','005_concern_categories.sql','006_coordinator_access.sql','007_category_management.sql','008_concern_submission.sql','009_category_deletion.sql','010_concern_workflow.sql','011_referrals_notifications.sql','012_reports_profile_settings.sql'])await pool.query(await readFile(new URL(`../database/${file}`,import.meta.url),'utf8'));
+ for(const file of ['000_initial_schema.sql','001_auth_sessions.sql','auth_runtime_grants.sql','002_registration_details.sql','003_faq_audit_permissions.sql','004_user_access.sql','005_concern_categories.sql','006_coordinator_access.sql','007_category_management.sql','008_concern_submission.sql','009_category_deletion.sql','010_concern_workflow.sql','011_referrals_notifications.sql','012_reports_profile_settings.sql','013_anonymous_concerns_grant.sql'])await pool.query(await readFile(new URL(`../database/${file}`,import.meta.url),'utf8'));
  const ids={},tokens={},hash=await bcrypt.hash('Test-only-password-2026!',12);
  const {createSession}=await import('../services/sessions.js');const {sessionCookie,clientOrigin}=await import('../config/auth.js');
  for(const key of ['admin','student','other','coordinator','first','second','outsider']) {
@@ -57,7 +57,11 @@ try {
  await patch(id,'under_review','coordinator',{reason:'Private intake review note'});
  await request(`/concerns/${id}/status`,{method:'PATCH',data:{updatedAt:own.updatedAt,status:'rejected',reason:'stale'}},409);
  await patch(id,'resolved','coordinator',{resolutionSummary:'Not assigned'},409);
- await assign(id,'outsider',{},409);await assign(id,'coordinator',{},409);
+ await assign(id,'outsider',{},409);
+ // Category eligibility alone must never let a coordinator assign themselves.
+ await pool.query('INSERT INTO public.personnel_category_access(user_id,category_id) VALUES($1,$2)',[ids.coordinator,categories[0]]);
+ assert.match((await assign(id,'coordinator',{},409)).message,/cannot assign concerns to themselves/i);
+ assert.equal((await request(`/concerns/${id}/eligible-personnel?search=Test%20coordinator`)).pagination.total,0);
  const eligible=await request(`/concerns/${id}/eligible-personnel?pageSize=1`);assert.equal(eligible.pagination.total,2);assert.equal(eligible.data.length,1);assert.equal(eligible.data[0].email,undefined);
  await request(`/concerns/${id}/eligible-personnel`,{role:'student'},403);
  await assign(id,'first',{reason:'Private initial assignment note'});
@@ -154,6 +158,56 @@ try {
  for(const action of ['concern.assigned','concern.reassigned','concern.category_changed','concern.reply_created','concern.note_created','concern.resolved','concern.closed'])assert.ok((await request(`/admin/audit-logs?action=${action}`,{role:'admin'})).pagination.total>0);
  if(process.argv.includes('--referrals'))await (await import('./referral-checks.mjs')).checkReferrals({pool,ids,tokens,request,submit,patch,assign,detail,stamp,categories,base,sessionCookie,clientOrigin,storage});
  if(process.argv.includes('--modules'))await (await import('./module-checks.mjs')).checkModules({pool,ids,tokens,request,submit,patch,assign,detail,stamp,categories,base,sessionCookie,clientOrigin,storage});
+ // Anonymous cases must stay trackable without exposing identity through case data or search.
+ const anonymousForm=new FormData();
+ for(const [key,value]of Object.entries({clientSubmissionId:randomUUID(),title:'Anonymous privacy check',categoryId:categories[0],description:'An anonymous case with an attachment.',isAnonymous:'true'}))anonymousForm.set(key,value);
+ anonymousForm.append('attachments',new Blob([png],{type:'image/png'}),'Test student attachment.png');
+ const anonymous=(await request('/concerns',{role:'student',method:'POST',form:anonymousForm},201)).data;
+ assert.equal((await request('/concerns',{role:'student',method:'POST',form:anonymousForm})).data.id,anonymous.id);
+ anonymousForm.set('isAnonymous','false');
+ await request('/concerns',{role:'student',method:'POST',form:anonymousForm},409);
+ const coordinatorView=await detail(anonymous.id);
+ assert.equal(coordinatorView.studentName,'Anonymous student');
+ assert.equal(coordinatorView.isAnonymous,undefined);
+ const [maskedFile]=coordinatorView.attachments;
+ assert.match(maskedFile.originalName,/^attachment-[0-9a-f]{8}\.png$/);
+ assert.equal((await detail(anonymous.id,'student')).attachments[0].originalName,'Test student attachment.png');
+ const maskedDownload=await fetch(base+`/concerns/attachments/${maskedFile.id}`,{headers:{Cookie:`${sessionCookie}=${tokens.coordinator}`}});
+ assert.equal(maskedDownload.status,200);assert.ok(maskedDownload.headers.get('content-disposition').includes(maskedFile.originalName));assert.deepEqual(Buffer.from(await maskedDownload.arrayBuffer()),png);
+ assert.ok((await request('/concerns?view=queue&search=Anonymous%20student')).data.some(row=>row.id===anonymous.id&&row.studentName==='Anonymous student'));
+ assert.ok(!(await request('/concerns?view=queue&search=Test%20student')).data.some(row=>row.id===anonymous.id));
+ await patch(anonymous.id,'under_review');await assign(anonymous.id);
+ assert.equal((await detail(anonymous.id,'first')).studentName,'Anonymous student');
+ assert.equal((await request('/concerns?view=assigned&search=Anonymous%20privacy%20check',{role:'first'})).data[0].studentName,'Anonymous student');
+ await request(`/concerns/${anonymous.id}/messages`,{role:'student',method:'POST',data:{message:'Reply on my anonymous concern.'}},201);
+ for(const role of ['coordinator','first'])assert.equal((await request(`/concerns/${anonymous.id}/messages`,{role})).data[0].senderName,'Anonymous student');
+ await request(`/concerns/${anonymous.id}/messages`,{role:'first',method:'POST',data:{message:'Reply from the handler.'}},201);
+ assert.equal((await request(`/concerns/${anonymous.id}/messages`,{role:'student'})).data[0].message,'Reply from the handler.');
+ // The faculty picker uses category eligibility, and its selection records the subject of the case.
+ const rosterPath=`/categories?facultyPersonnelFor=${categories[0]}`;
+ await request(rosterPath,{role:null},401);
+ await request(rosterPath,{role:'first'},403);
+ const roster=(await request(rosterPath,{role:'student'})).data;
+ assert.ok(roster.some(person=>person.id===ids.first));
+ assert.ok(!roster.some(person=>person.id===ids.outsider||person.id===ids.student));
+ assert.ok(roster.every(person=>Object.keys(person).sort().join(',')==='id,name'));
+ await pool.query('UPDATE public.users SET is_active=false WHERE id=$1',[ids.second]);
+ assert.ok(!(await request(rosterPath,{role:'student'})).data.some(person=>person.id===ids.second));
+ await pool.query('UPDATE public.users SET is_active=true WHERE id=$1',[ids.second]);
+ assert.deepEqual((await request(`/categories?facultyPersonnelFor=${categories[1]}`,{role:'student'})).data,[]);
+ const facultyForm=new FormData();
+ for(const [key,value]of Object.entries({clientSubmissionId:randomUUID(),title:'Faculty selection check',categoryId:categories[0],description:'Details of the concern.',facultyPersonnelId:ids.outsider}))facultyForm.set(key,value);
+ await request('/concerns',{role:'student',method:'POST',form:facultyForm},400);
+ facultyForm.set('facultyPersonnelId',ids.first);facultyForm.set('categoryId',categories[1]);
+ await request('/concerns',{role:'student',method:'POST',form:facultyForm},400);
+ facultyForm.set('categoryId',categories[0]);
+ const facultyCase=(await request('/concerns',{role:'student',method:'POST',form:facultyForm},201)).data;
+ const submittedFacultyCase=await detail(facultyCase.id,'coordinator');
+ assert.equal(submittedFacultyCase.description,'Faculty member: Test first\n\nDetails of the concern.');
+ assert.equal(submittedFacultyCase.handlerId,null);
+ assert.equal((await request('/concerns',{role:'student',method:'POST',form:facultyForm})).data.id,facultyCase.id);
+ facultyForm.delete('facultyPersonnelId');
+ await request('/concerns',{role:'student',method:'POST',form:facultyForm},409);
  console.log(`PASS: ${checks} concern-workflow HTTP checks plus concurrency, confidentiality, rollback, and runtime-permission assertions.`);
  if(process.argv.includes('--preview')){
   if(process.argv.includes('--ui-preview')){

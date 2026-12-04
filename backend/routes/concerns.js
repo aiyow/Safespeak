@@ -7,20 +7,20 @@ import { access } from 'node:fs/promises';
 import { pool } from '../config/db.js';
 import { requireSession } from '../middleware/session.js';
 import { originGuard,validate,apiError } from '../middleware/api.js';
-import { submitConcern,uploadRoot } from '../services/concerns.js';
+import { anonymousAttachmentName,submitConcern,uploadRoot } from '../services/concerns.js';
 import { createReferral } from '../services/referrals.js';
 import { statuses,listConcerns,concernSummary,concernDetails,concernHistory,concernMessages,eligiblePersonnel,mutateConcern } from '../services/concern-workflow.js';
 const router=Router();
 router.use(originGuard,cookieParser(),requireSession);
-const upload=multer({storage:multer.memoryStorage(),limits:{files:3,fileSize:5*1024*1024,fields:4,fieldSize:24000,parts:8}}).array('attachments',3);
-const schema=z.strictObject({clientSubmissionId:z.uuid(),title:z.string().trim().min(1,'Enter a title.').max(200),categoryId:z.uuid('Choose a category.'),description:z.string().trim().min(1,'Describe your concern.').max(5000)});
+const upload=multer({storage:multer.memoryStorage(),limits:{files:3,fileSize:5*1024*1024,fields:6,fieldSize:24000,parts:10}}).array('attachments',3);
+const schema=z.strictObject({clientSubmissionId:z.uuid(),title:z.string().trim().min(1,'Enter a title.').max(200),categoryId:z.uuid('Choose a category.'),description:z.string().trim().min(1,'Describe your concern.').max(5000),isAnonymous:z.enum(['true','false']).default('false').transform(value=>value==='true'),facultyPersonnelId:z.uuid('Choose a faculty member from the list.').optional()});
 router.post('/',(req,res,next)=>req.user.role==='student'?next():res.status(403).json({message:'Student access is required.'}),(req,res,next)=>req.is('multipart/form-data')?upload(req,res,next):res.status(415).json({message:'Use multipart/form-data.'}),async(req,res)=>{
  const result=await submitConcern(req.user.id,validate(schema,req.body),req.files||[]);res.status(result.repeated?200:201).json({data:result});
 });
 router.get('/attachments/:id',async(req,res,next)=>{
  const id=validate(z.uuid(),req.params.id);
  // One query checks the current role, account state, and assignment before returning metadata.
- const {rows:[file]}=await pool.query(`SELECT a.original_name,a.storage_path,a.mime_type FROM public.concern_attachments a JOIN public.concerns c ON c.id=a.concern_id JOIN public.users u ON u.id=$2 WHERE a.id=$1 AND u.is_active AND ((u.role='student' AND c.student_id=u.id) OR (u.role='personnel' AND (u.is_intake_coordinator OR EXISTS(SELECT 1 FROM public.concern_assignments x WHERE x.concern_id=c.id AND x.assigned_to=u.id AND x.ended_at IS NULL))))`,[id,req.user.id]);
+ const {rows:[file]}=await pool.query(`SELECT a.original_name,a.storage_path,a.mime_type,(c.is_anonymous AND u.role='personnel') AS "maskName" FROM public.concern_attachments a JOIN public.concerns c ON c.id=a.concern_id JOIN public.users u ON u.id=$2 WHERE a.id=$1 AND u.is_active AND ((u.role='student' AND c.student_id=u.id) OR (u.role='personnel' AND (u.is_intake_coordinator OR EXISTS(SELECT 1 FROM public.concern_assignments x WHERE x.concern_id=c.id AND x.assigned_to=u.id AND x.ended_at IS NULL))))`,[id,req.user.id]);
  if(!file)return res.status(404).json({message:'Attachment not found.'});
  if(file.storage_path!==basename(file.storage_path)||!z.uuid().safeParse(file.storage_path).success)return res.status(404).json({message:'Attachment not found.'});
  const path=resolve(uploadRoot,file.storage_path);
@@ -31,7 +31,8 @@ router.get('/attachments/:id',async(req,res,next)=>{
   res.set({'Content-Type':file.mime_type,'Content-Disposition':'inline'});
   return res.sendFile(path,error=>{if(error)next(error);});
  }
- res.download(path,file.original_name,error=>{if(error)next(error);});
+ const name=file.maskName?anonymousAttachmentName(id,file.mime_type):file.original_name;
+ res.download(path,name,error=>{if(error)next(error);});
 });
 // Keep multipart submission separate from bounded JSON workflow actions.
 router.use(json({limit:'32kb'}),(req,res,next)=>['POST','PATCH'].includes(req.method)&&!req.is('application/json')?res.status(415).json({message:'Use application/json for this request.'}):next());

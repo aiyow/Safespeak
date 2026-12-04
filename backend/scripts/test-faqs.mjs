@@ -13,7 +13,7 @@ let pool,server,created=false;
 try {
  await root.query(`CREATE DATABASE "${db}"`); created=true; process.env.DB_NAME=db;
  pool=(await import('../config/db.js')).pool;
- for (const file of ['000_initial_schema.sql','001_auth_sessions.sql','auth_runtime_grants.sql','002_registration_details.sql','003_faq_audit_permissions.sql','004_user_access.sql','005_concern_categories.sql','006_coordinator_access.sql','007_category_management.sql','008_concern_submission.sql','009_category_deletion.sql','010_concern_workflow.sql','011_referrals_notifications.sql','012_reports_profile_settings.sql']) {
+ for (const file of ['000_initial_schema.sql','001_auth_sessions.sql','auth_runtime_grants.sql','002_registration_details.sql','003_faq_audit_permissions.sql','004_user_access.sql','005_concern_categories.sql','006_coordinator_access.sql','007_category_management.sql','008_concern_submission.sql','009_category_deletion.sql','010_concern_workflow.sql','011_referrals_notifications.sql','012_reports_profile_settings.sql','013_anonymous_concerns_grant.sql']) {
   await pool.query(await readFile(new URL(`../database/${file}`,import.meta.url),'utf8'));
  }
  // Verify the fresh-install runtime grants can register a student, not just read FAQs.

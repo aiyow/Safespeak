@@ -11,7 +11,7 @@ let pool,server,created=false;
 try {
  await root.query(`CREATE DATABASE "${name}"`);created=true;process.env.DB_NAME=name;
  pool=(await import('../config/db.js')).pool;
- for(const file of ['000_initial_schema.sql','001_auth_sessions.sql','auth_runtime_grants.sql','002_registration_details.sql','003_faq_audit_permissions.sql','004_user_access.sql','005_concern_categories.sql','006_coordinator_access.sql','007_category_management.sql','008_concern_submission.sql','009_category_deletion.sql','010_concern_workflow.sql','011_referrals_notifications.sql','012_reports_profile_settings.sql'])await pool.query(await readFile(new URL(`../database/${file}`,import.meta.url),'utf8'));
+ for(const file of ['000_initial_schema.sql','001_auth_sessions.sql','auth_runtime_grants.sql','002_registration_details.sql','003_faq_audit_permissions.sql','004_user_access.sql','005_concern_categories.sql','006_coordinator_access.sql','007_category_management.sql','008_concern_submission.sql','009_category_deletion.sql','010_concern_workflow.sql','011_referrals_notifications.sql','012_reports_profile_settings.sql','013_anonymous_concerns_grant.sql'])await pool.query(await readFile(new URL(`../database/${file}`,import.meta.url),'utf8'));
  const hash=await bcrypt.hash('Test-only-password-2026!',12), ids={},tokens={};
  const {createSession,getSessionUser}=await import('../services/sessions.js');
  const {canPersonnelAccessConcern}=await import('../services/user-access.js');

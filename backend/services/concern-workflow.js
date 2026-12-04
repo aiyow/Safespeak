@@ -1,6 +1,7 @@
 import { pool } from '../config/db.js';
 import { notifyEvent } from './notifications.js';
 import { cancelPendingReferrals } from './referral-events.js';
+import { anonymousAttachmentName } from './concerns.js';
 
 export const concernActions=['concern.submitted','concern.reviewed','concern.assigned','concern.reassigned','concern.category_changed','concern.started','concern.resolved','concern.closed','concern.rejected','concern.reply_created','concern.note_created'];
 export const statuses=['submitted','under_review','assigned','in_progress','resolved','closed','rejected'];
@@ -32,11 +33,13 @@ const joins=`JOIN public.concern_categories cat ON cat.id=c.category_id
  LEFT JOIN public.concern_assignments a ON a.concern_id=c.id AND a.ended_at IS NULL
  LEFT JOIN public.users handler ON handler.id=a.assigned_to`;
 const commonFields=`c.id,c.reference_no AS "referenceNumber",c.title,c.status,c.category_id AS "categoryId",cat.name AS "categoryName",c.created_at AS "createdAt",c.updated_at::text AS "updatedAt",handler.full_name AS "handlerName"`;
+const studentName=`CASE WHEN c.is_anonymous THEN 'Anonymous student' ELSE student.full_name END`;
 export function listConcerns(userId,q) {
  return read(userId,async(client,user)=>{
   const values=[],base=scope(user,q.view,values),where=[base];
   const add=(sql,value)=>{values.push(value);where.push(sql.replace('?',`$${values.length}`));};
-  if(q.search)add(`(c.reference_no ILIKE ? OR c.title ILIKE ?${user.role==='personnel'?' OR student.full_name ILIKE ?':''})`.replaceAll('?',`$${values.length+1}`),literal(q.search));
+  // Search the displayed name so queue search cannot reveal an anonymous student's identity.
+  if(q.search)add(`(c.reference_no ILIKE ? OR c.title ILIKE ?${user.role==='personnel'?` OR (${studentName}) ILIKE ?`:''})`.replaceAll('?',`$${values.length+1}`),literal(q.search));
   if(q.status)add('c.status=?',q.status);
   if(q.categoryId)add('c.category_id=?',q.categoryId);
   if(q.assigneeId){if(!coordinator(user))throw fail('Coordinator access is required.',403);add('a.assigned_to=?',q.assigneeId);}
@@ -44,7 +47,7 @@ export function listConcerns(userId,q) {
   if(q.to)add("c.created_at < ((?::date+1)::timestamp AT TIME ZONE 'Asia/Manila')",q.to);
   const filter=where.join(' AND ');
   const total=Number((await client.query(`SELECT count(*) FROM public.concerns c ${joins} WHERE ${filter}`,values)).rows[0].count);
-  const {rows}=await client.query(`SELECT ${commonFields}${user.role==='personnel'?',student.full_name AS "studentName"':''} FROM public.concerns c ${joins} WHERE ${filter} ORDER BY c.created_at DESC,c.id DESC LIMIT $${values.length+1} OFFSET $${values.length+2}`,[...values,q.pageSize,(q.page-1)*q.pageSize]);
+  const {rows}=await client.query(`SELECT ${commonFields}${user.role==='personnel'?`,${studentName} AS "studentName"`:''} FROM public.concerns c ${joins} WHERE ${filter} ORDER BY c.created_at DESC,c.id DESC LIMIT $${values.length+1} OFFSET $${values.length+2}`,[...values,q.pageSize,(q.page-1)*q.pageSize]);
   const categories=(await client.query(`SELECT DISTINCT cat.id,cat.name FROM public.concerns c ${joins} WHERE ${base} ORDER BY cat.name`,[user.id])).rows;
   const assignees=coordinator(user)?(await client.query(`SELECT DISTINCT handler.id,handler.full_name AS name FROM public.concerns c ${joins} WHERE a.id IS NOT NULL ORDER BY name`)).rows:[];
   return {data:rows,pagination:{...paging(q),total},categories,assignees};
@@ -64,16 +67,18 @@ export function concernSummary(userId) {
 }
 export async function accessible(client,user,id,lock=false) {
  const values=[id];const where=scope(user,undefined,values);
- const row=(await client.query(`SELECT ${commonFields},c.student_id,c.description,c.resolution_summary AS "resolutionSummary",c.resolved_at AS "resolvedAt",c.closed_at AS "closedAt",a.assigned_to AS "handlerId",student.full_name AS "studentName" FROM public.concerns c ${joins} WHERE c.id=$1 AND ${where}${lock?' FOR UPDATE OF c':''}`,values)).rows[0];
+ const row=(await client.query(`SELECT ${commonFields},c.student_id,c.is_anonymous AS "isAnonymous",c.description,c.resolution_summary AS "resolutionSummary",c.resolved_at AS "resolvedAt",c.closed_at AS "closedAt",a.assigned_to AS "handlerId",${studentName} AS "studentName" FROM public.concerns c ${joins} WHERE c.id=$1 AND ${where}${lock?' FOR UPDATE OF c':''}`,values)).rows[0];
  if(!row)throw fail('Concern not found.',404);return row;
 }
 export function concernDetails(userId,id) {
  return read(userId,async(client,user)=>{
   const row=await accessible(client,user,id);
   const attachments=(await client.query('SELECT id,original_name AS "originalName",mime_type AS "mimeType",file_size_bytes AS "fileSizeBytes",created_at AS "createdAt" FROM public.concern_attachments WHERE concern_id=$1 ORDER BY created_at,id',[id])).rows;
+  if(user.role==='personnel'&&row.isAnonymous)for(const file of attachments)file.originalName=anonymousAttachmentName(file.id,file.mimeType);
   const isHandler=user.role==='personnel'&&row.handlerId===user.id;
   const pending=user.role==='personnel'?(await client.query("SELECT id FROM public.concern_referrals WHERE concern_id=$1 AND status='pending'",[id])).rows[0]:null;
   delete row.student_id;
+  delete row.isAnonymous;
   if(user.role==='student'){delete row.studentName;delete row.handlerId;}
   return {data:{...row,attachments,...(user.role==='personnel'?{pendingReferralId:pending?.id||null}:{}),permissions:{coordinate:coordinator(user),isHandler,reply:!terminal.includes(row.status),staffNote:user.role==='personnel'&&!terminal.includes(row.status)}}};
  },true);
@@ -92,10 +97,11 @@ export function concernHistory(userId,id,q) {
 }
 export function concernMessages(userId,id,q) {
  return read(userId,async(client,user)=>{
-  await accessible(client,user,id);
+  const concern=await accessible(client,user,id);
   const filter=`m.concern_id=$1${user.role==='student'?" AND m.visibility='student_visible'":''}`;
   const total=Number((await client.query(`SELECT count(*) FROM public.concern_messages m WHERE ${filter}`,[id])).rows[0].count);
-  const rows=(await client.query(`SELECT m.id,m.message,m.visibility,m.created_at AS "createdAt",u.full_name AS "senderName" FROM public.concern_messages m JOIN public.users u ON u.id=m.sender_id WHERE ${filter} ORDER BY m.created_at DESC,m.id DESC LIMIT $2 OFFSET $3`,[id,q.pageSize,(q.page-1)*q.pageSize])).rows;
+  const maskedSender=user.role==='personnel'&&concern.isAnonymous?concern.student_id:null;
+  const rows=(await client.query(`SELECT m.id,m.message,m.visibility,m.created_at AS "createdAt",CASE WHEN m.sender_id=$4 THEN 'Anonymous student' ELSE u.full_name END AS "senderName" FROM public.concern_messages m JOIN public.users u ON u.id=m.sender_id WHERE ${filter} ORDER BY m.created_at DESC,m.id DESC LIMIT $2 OFFSET $3`,[id,q.pageSize,(q.page-1)*q.pageSize,maskedSender])).rows;
   return {data:rows,pagination:{...paging(q),total}};
  },true);
 }
@@ -104,10 +110,11 @@ export function eligiblePersonnel(userId,id,q) {
   if(user.role!=='personnel')throw fail('Personnel access is required.',403);
   const concern=await accessible(client,user,id);
   if(!coordinator(user)&&!(concern.handlerId===user.id&&['assigned','in_progress'].includes(concern.status)))throw fail('Only coordinators and the current handler can select eligible personnel.',403);
-  const params=[concern.categoryId,literal(q.search)];
-  const from=`FROM public.users u JOIN public.personnel_category_access p ON p.user_id=u.id JOIN public.concern_categories c ON c.id=p.category_id WHERE c.id=$1 AND c.is_active AND u.is_active AND u.role='personnel' AND u.full_name ILIKE $2`;
+  const params=[concern.categoryId,literal(q.search),coordinator(user)?user.id:null];
+  // Exclude the coordinator before counting results so pagination reflects who can be assigned.
+  const from=`FROM public.users u JOIN public.personnel_category_access p ON p.user_id=u.id JOIN public.concern_categories c ON c.id=p.category_id WHERE c.id=$1 AND c.is_active AND u.is_active AND u.role='personnel' AND u.full_name ILIKE $2 AND u.id IS DISTINCT FROM $3::uuid`;
   const total=Number((await client.query(`SELECT count(*) ${from}`,params)).rows[0].count);
-  const rows=(await client.query(`SELECT u.id,u.full_name AS "fullName" ${from} ORDER BY u.full_name,u.id LIMIT $3 OFFSET $4`,[...params,q.pageSize,(q.page-1)*q.pageSize])).rows;
+  const rows=(await client.query(`SELECT u.id,u.full_name AS "fullName" ${from} ORDER BY u.full_name,u.id LIMIT $4 OFFSET $5`,[...params,q.pageSize,(q.page-1)*q.pageSize])).rows;
   return {data:rows,pagination:{...paging(q),total}};
  });
 }
@@ -135,6 +142,7 @@ export async function mutateConcern(userId,id,type,input) {
    action=input.visibility==='internal'?'concern.note_created':'concern.reply_created';extra={messageId:message.id,visibility:input.visibility};
   } else if(type==='assignment') {
    if(!['under_review','assigned','in_progress'].includes(before.status))throw fail('Review the concern before assignment. Completed cases cannot be reassigned.',409);
+   if(user.id===input.assignedTo)throw fail('Choose another eligible personnel member. Coordinators cannot assign concerns to themselves.',409);
    if(before.handlerId===input.assignedTo)throw fail('This personnel member already holds the current assignment.',409);
    if(before.handlerId&&!input.reason)throw fail('Enter a reason for reassignment.');
    if(!await eligible(client,input.assignedTo,before.categoryId))throw fail('Choose active personnel eligible for this active category.',409);

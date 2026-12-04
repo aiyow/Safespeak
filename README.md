@@ -7,6 +7,7 @@ SafeSpeak is the College of Computing Studies concern portal. Use this guide to 
 | Installing for the first time | [Fresh installation](#fresh-installation) |
 | SafeSpeak is already installed | [Update an existing installation](#update-an-existing-installation) |
 | A step failed or your computer uses different ports | [Troubleshooting and alternatives](#troubleshooting-and-alternatives) |
+| You need to set up or test the Faculty dropdown | [Faculty dropdown setup](#faculty-dropdown-setup) |
 | You need to submit, assign, or close a concern | [Word user and workflow manual](docs/USER_MANUAL.docx) |
 | You need technical details or hosted setup | [Technical system manual](docs/SAFESPEAK_SYSTEM_MANUAL.md) |
 
@@ -137,13 +138,20 @@ If you prefer to check the compiled UI, stop the Vite dev server, leave Express 
 
 There are no default accounts. With the loopback development configuration above, open [Register](http://localhost:5173/register) and create fictional test accounts. Use unique emails and passwords of at least 12 characters and at most 72 UTF-8 bytes. Student registration also requires course, student number in the form `234-12345M`, year level, and section.
 
-For a workflow demo, sign in as Admin and use **Users & access** to enable **Intake Coordinator** on one personnel account. Give a personnel handler eligibility for an active concern category. Sign back in to the affected accounts after saving access changes. Sign in as Student to submit a concern, then use the coordinator and handler accounts to process it.
+For a workflow demo, sign in as Admin and use **Users & access** to enable **Coordinator** on one Personnel account. Give a separate Personnel account **Faculty** eligibility using the steps below. Sign back in to the affected accounts after saving access changes. Sign in as Student to submit a concern, then use the coordinator and handler accounts to process it.
 
 To run locally with self-registration closed, set `ENABLE_TEST_REGISTRATION=false` and start the backend with `npm.cmd --prefix backend start`. The `dev` script always requests local test registration. Hosted setups use HTTPS and closed public registration. See the [hosted deployment procedure](docs/SAFESPEAK_SYSTEM_MANUAL.md#10-installation-and-deployment).
 
+## Faculty dropdown setup
+
+1. Sign in as an Administrator. In **Category Management**, check that **Faculty** is active.
+2. Open **Users & access**, edit an active **Personnel** account, and check **Faculty** under **Personnel assignment eligibility**. Save the change. Repeat for each account that should appear in the dropdown.
+3. Sign in as a Student and open **Submit a concern**. Select **Faculty** as the category. The optional **Faculty member** dropdown lists active Personnel accounts with that eligibility. If the person is missing, leave the dropdown blank and include their name in the description.
+4. Choose **Use my real name** or **Submit anonymously** and submit. As Coordinator, open the case in **Concern queue**. The selected faculty name appears in **Concern description** as the subject of the concern. The coordinator selects who handles the case separately under **Assign Personnel**.
+
 ## Update an existing installation
 
-**Quick update for a current installation.** If you are staying in the same folder and have applied migrations through `012`, stop the servers, [update the files](#2-update-the-files-and-dependencies), and [restart](#4-restart-and-verify). Keep your existing `.env` and upload directory. The current update covers the interface, frontend workflow fixes, and documentation, with no new schema migration.
+**Quick update for a current installation.** Stop both servers and [update the project files](#2-update-the-files-and-dependencies). If you have applied migrations through `012`, apply the `013_anonymous_concerns_grant.sql` [runtime grant](#3-decide-whether-the-database-needs-a-migration) before restarting. If `013` is already applied, [restart and verify](#4-restart-and-verify). Keep your existing `.env` and upload directory. The Faculty dropdown uses the eligibility already configured in **Users & access**.
 
 ### 1. Stop the servers and prepare your data
 
@@ -188,14 +196,14 @@ npm.cmd ci --prefix frontend
 
 ### 3. Decide whether the database needs a migration
 
-**A database that already has all migrations through `012_reports_profile_settings.sql` is ready for this release.** Users on an older schema need only the missing migration files. Keep the existing data and use the same `safespeak_app` role.
+**Apply through `013_anonymous_concerns_grant.sql`.** For a database already through `012_reports_profile_settings.sql`, the last step is the `013` runtime grant. This gives `safespeak_app` read access to the existing anonymity flag. Older installations should apply all missing files in order.
 
 Check your deployment notes or the installer’s migration record. If you are unsure what has been applied, inspect the schema and permissions in pgAdmin or work from a restored copy of the backup first. A healthy API response only confirms connectivity. It does not prove that every table, column, or grant required by the modules is present. SafeSpeak does not automatically record or apply migrations at startup.
 
-Use a PostgreSQL owner or administrator account to run each confirmed missing file. For example, for an installation already through `011`, apply `012` from the project root:
+Use a PostgreSQL owner or administrator account to run each confirmed missing file. For an installation already through `012`, run the following command from the project root:
 
 ~~~powershell
-psql -X -h localhost -U postgres -d safespeak_db -W -v ON_ERROR_STOP=1 -f backend/database/012_reports_profile_settings.sql
+psql -X -h localhost -U postgres -d safespeak_db -W -v ON_ERROR_STOP=1 -f backend/database/013_anonymous_concerns_grant.sql
 ~~~
 
 You can also connect with `psql` from the project root and run `\i backend/database/<filename>` at its database prompt, or execute the individual file contents in pgAdmin Query Tool. Stop at the first SQL error, record the file that failed, and diagnose it before applying another migration.
@@ -211,19 +219,22 @@ You can also connect with `psql` from the project root and run `\i backend/datab
 | 5 | `003_faq_audit_permissions.sql` | FAQ management and audit permissions |
 | 6 | `004_user_access.sql` | Personnel category eligibility and account management |
 | 7 | `005_concern_categories.sql` | Initial category activation policy |
-| 8 | `006_coordinator_access.sql` | Intake Coordinator permission |
+| 8 | `006_coordinator_access.sql` | Coordinator permission |
 | 9 | `007_category_management.sql` | Category sorting and management |
 | 10 | `008_concern_submission.sql` | Student submissions and attachment records |
 | 11 | `009_category_deletion.sql` | Guarded category deletion |
 | 12 | `010_concern_workflow.sql` | Case actions, activity, messaging, and revision handling |
 | 13 | `011_referrals_notifications.sql` | Referrals and in-app notifications |
 | 14 | `012_reports_profile_settings.sql` | Settings and related runtime grants |
+| 15 | `013_anonymous_concerns_grant.sql` | Runtime read access to the existing anonymity flag |
 
 Treat `000_initial_schema.sql` and `setup.sql` as fresh-database entry points. Reapplying `005_concern_categories.sql` can change the active categories on an existing installation. `011` stops if the database contains more than one pending legacy referral for a case. Review which pending request should remain before retrying that migration.
 
 ### 4. Restart and verify
 
 Start Express and Vite using the same two [startup commands](#5-install-dependencies-and-run-safespeak). Check `/api/v1/health`, sign in with an existing account, and open a concern and one stored attachment if you have them. Check **My concerns**, **Concern queue**, and an admin module using the appropriate test accounts. A hard refresh can help if the browser is showing an old build.
+
+Use a test student to submit a Faculty concern and select a faculty member. Confirm the selected name appears in the description, and verify that the case is **Unassigned** until the coordinator assigns it. For an anonymous test submission, check that the coordinator sees **Anonymous student** in the case and its replies. [Faculty dropdown setup](#faculty-dropdown-setup).
 
 ## Troubleshooting and alternatives
 
